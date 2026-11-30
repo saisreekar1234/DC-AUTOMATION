@@ -3,22 +3,37 @@ import { useAuth } from "../context/AuthContext";
 import api from "../api";
 import "./cover-page-designer.css";
 
+/* ------------------------------------------------------------------ */
+/* Dynamic data sources available for the cover page                   */
+/* ------------------------------------------------------------------ */
 const SOURCES = [
+  // Project
   ["project.project_name", "Project Name"],
   ["project.project_code", "Project Code"],
   ["project.client_name", "Client / Customer"],
+  ["project.vendor_name", "Vendor / Contractor"],
+  ["project.tag_number", "Tag Number"],
+
+  // Document
   ["document.document_number", "Document Number"],
   ["document.title", "Document Title"],
   ["document.customer_document_number", "Customer Document Number"],
   ["document.vendor_document_number", "Vendor Document Number"],
   ["document.document_type", "Document Type"],
+  ["document.sheet_number", "Sheet / Page Label"],
+
+  // Revision
   ["revision.revision_code", "Current Revision"],
   ["revision.revision_stage", "Current Stage"],
   ["revision.status", "Current Status"],
   ["revision.issue_purpose", "Issue Purpose"],
   ["revision.revision_date", "Revision Date"],
+
+  // Transmittal
   ["latest_transmittal.transmittal_reference", "Latest Transmittal Reference"],
   ["latest_transmittal.customer_name", "Customer Name"],
+
+  // Signatures
   ["signatures.prepared_by", "Prepared By"],
   ["signatures.reviewed_by", "Reviewed / Checked By"],
   ["signatures.approved_by", "Approved By"],
@@ -26,6 +41,9 @@ const SOURCES = [
 
 const SOURCE_LABEL = Object.fromEntries(SOURCES);
 
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
 function newField(index) {
   return {
     key: `custom_field_${Date.now()}_${index}`,
@@ -54,11 +72,132 @@ function defaultRevisionTable() {
   };
 }
 
+/**
+ * Standard cover-page field template.
+ * Coordinates are in PDF points (1/72 inch) from the top-left.
+ * Tweak the x/y values once and every new project inherits them.
+ *
+ * These map to the repeated/dynamic parts of the cover page:
+ *   - Project name, code, client, vendor, tag
+ *   - Document title, number, customer doc number, page label
+ *   - Revision code, revision date
+ */
+function standardCoverPageFields() {
+  const base = {
+    width: 260,
+    height: 12,
+    fontSize: 8,
+    fontWeight: "regular",
+    align: "left",
+    whiteout: false,
+    enabled: true,
+  };
+
+  return [
+    // Header block
+    {
+      key: "fld_project_name",
+      label: "Project Name",
+      source: "project.project_name",
+      x: 60, y: 60, width: 480, fontSize: 11, fontWeight: "bold",
+      height: base.height, align: base.align,
+      whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_project_code",
+      label: "Project No.",
+      source: "project.project_code",
+      x: 60, y: 78, width: base.width, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: base.align, whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_client",
+      label: "Client",
+      source: "project.client_name",
+      x: 60, y: 96, width: base.width, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: base.align, whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_vendor",
+      label: "Vendor",
+      source: "project.vendor_name",
+      x: 60, y: 114, width: base.width, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: base.align, whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_tag",
+      label: "Tag No.",
+      source: "project.tag_number",
+      x: 60, y: 132, width: base.width, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: base.align, whiteout: base.whiteout, enabled: base.enabled,
+    },
+
+    // Document block
+    {
+      key: "fld_doc_title",
+      label: "Document Title",
+      source: "document.title",
+      x: 60, y: 168, width: 480, fontSize: 10, fontWeight: "bold",
+      height: base.height, align: base.align,
+      whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_doc_number",
+      label: "Document No.",
+      source: "document.document_number",
+      x: 60, y: 186, width: base.width, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: base.align, whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_customer_doc",
+      label: "Customer Doc No.",
+      source: "document.customer_document_number",
+      x: 60, y: 204, width: base.width, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: base.align, whiteout: base.whiteout, enabled: base.enabled,
+    },
+
+    // Right-hand revision block
+    {
+      key: "fld_rev_code",
+      label: "Revision",
+      source: "revision.revision_code",
+      x: 480, y: 60, width: 80, height: base.height,
+      fontSize: base.fontSize, fontWeight: "bold",
+      align: "right", whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_rev_date",
+      label: "Revision Date",
+      source: "revision.revision_date",
+      x: 480, y: 78, width: 80, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: "right", whiteout: base.whiteout, enabled: base.enabled,
+    },
+    {
+      key: "fld_page_label",
+      label: "Page Label",
+      source: "document.sheet_number",
+      x: 480, y: 96, width: 80, height: base.height,
+      fontSize: base.fontSize, fontWeight: base.fontWeight,
+      align: "right", whiteout: base.whiteout, enabled: base.enabled,
+    },
+  ];
+}
+
 function numberValue(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/* ------------------------------------------------------------------ */
+/* Component                                                           */
+/* ------------------------------------------------------------------ */
 export default function CoverPageDesigner({ project, onClose }) {
   const { user } = useAuth();
   const isAdmin = String(user?.role || "").toLowerCase() === "admin";
@@ -88,15 +227,25 @@ export default function CoverPageDesigner({ project, onClose }) {
 
       const loaded = configResponse.data;
 
+      const existingFields = Array.isArray(loaded.field_mappings)
+        ? loaded.field_mappings
+        : [];
+
+      const existingTables = Array.isArray(loaded.table_mappings)
+        ? loaded.table_mappings
+        : [];
+
       setConfig({
         ...loaded,
         layout_config: loaded.layout_config || {},
-        field_mappings: Array.isArray(loaded.field_mappings)
-          ? loaded.field_mappings
-          : [],
-        table_mappings: Array.isArray(loaded.table_mappings)
-          ? loaded.table_mappings
-          : [],
+        // If this project has never been configured, seed the standard
+        // cover-page fields so every project starts identical.
+        field_mappings: existingFields.length
+          ? existingFields
+          : standardCoverPageFields(),
+        table_mappings: existingTables.length
+          ? existingTables
+          : [defaultRevisionTable()],
         logo_config: Array.isArray(loaded.logo_config)
           ? loaded.logo_config
           : [],
@@ -164,6 +313,20 @@ export default function CoverPageDesigner({ project, onClose }) {
     setConfig((current) => ({
       ...current,
       field_mappings: current.field_mappings.filter((_, i) => i !== index),
+    }));
+  }
+
+  function resetToStandard() {
+    if (
+      !window.confirm(
+        "Replace current fields with the standard cover-page layout?"
+      )
+    )
+      return;
+
+    setConfig((current) => ({
+      ...current,
+      field_mappings: standardCoverPageFields(),
     }));
   }
 
@@ -490,12 +653,21 @@ export default function CoverPageDesigner({ project, onClose }) {
                   </div>
                 </div>
 
-                <button
-                  className="cpd-v2-btn secondary"
-                  onClick={addField}
-                >
-                  + Add Field
-                </button>
+                <div className="cpd-v2-section-actions">
+                  <button
+                    className="cpd-v2-btn secondary"
+                    onClick={resetToStandard}
+                    title="Restore the standard cover-page field layout"
+                  >
+                    Reset to Standard
+                  </button>
+                  <button
+                    className="cpd-v2-btn secondary"
+                    onClick={addField}
+                  >
+                    + Add Field
+                  </button>
+                </div>
               </div>
 
               <div className="cpd-v2-field-table">
@@ -884,7 +1056,9 @@ export default function CoverPageDesigner({ project, onClose }) {
                         {selectedDocument?.title || "Generated cover page"}
                       </span>
                     </div>
-                    <button onClick={openPreviewInNewTab}>Open in new tab ↗</button>
+                    <button onClick={openPreviewInNewTab}>
+                      Open in new tab ↗
+                    </button>
                   </div>
                   <iframe
                     title="Live cover page PDF preview"

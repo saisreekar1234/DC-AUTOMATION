@@ -270,3 +270,8 @@
   .cpd-v2-settings-grid{grid-template-columns:1fr}
   .cpd-v2-preview-actions{width:100%}
 }
+.cpd-v2-section-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

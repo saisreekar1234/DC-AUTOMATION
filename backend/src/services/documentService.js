@@ -122,6 +122,22 @@ async function getDocuments(projectId = null) {
 
         p.project_code,
         p.project_name,
+        responsibility.responsible_user_id,
+        COALESCE(
+          NULLIF(BTRIM(responsibility.active_responsible_person), ''),
+          NULLIF(BTRIM(d.responsible_person), '')
+        ) AS active_responsible_person,
+        responsibility.responsible_email,
+        responsibility.assigned_at AS assigned_at,
+        responsibility.assigned_at AS responsibility_assigned_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '12 days'
+          ELSE NULL
+        END AS reminder_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '13 days'
+          ELSE NULL
+        END AS due_at,
 
 
         -- --------------------------------------------
@@ -165,6 +181,15 @@ async function getDocuments(projectId = null) {
       LEFT JOIN projects p
         ON p.id = d.project_id
 
+      LEFT JOIN LATERAL (
+        SELECT a.responsible_user_id, u.name AS active_responsible_person,
+               u.email AS responsible_email, a.assigned_at
+          FROM document_responsibility_assignments a
+          JOIN users u ON u.id = a.responsible_user_id
+         WHERE a.document_id = d.id AND a.is_active = TRUE
+         ORDER BY a.assigned_at DESC, a.id DESC
+         LIMIT 1
+      ) responsibility ON TRUE
 
       -- --------------------------------------------
       -- CURRENT / LATEST REVISION
@@ -187,10 +212,12 @@ async function getDocuments(projectId = null) {
         WHERE
           r.document_id = d.id
 
-          AND (
-            d.current_revision_id IS NULL
-            OR r.id = d.current_revision_id
-          )
+          -- Prefer current_revision_id when it points to a valid revision;
+          -- otherwise fall back to the latest valid revision.
+          -- In the supplied Mozambique VDRL, "Lot 1/2/3" and
+          -- "Common" are package metadata, not revision identifiers.
+          AND UPPER(BTRIM(COALESCE(r.revision_code, ''))) !~
+              '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
 
 
         ORDER BY
@@ -256,6 +283,22 @@ async function getDocumentsForUser(userId) {
 
         p.project_code,
         p.project_name,
+        responsibility.responsible_user_id,
+        COALESCE(
+          NULLIF(BTRIM(responsibility.active_responsible_person), ''),
+          NULLIF(BTRIM(d.responsible_person), '')
+        ) AS active_responsible_person,
+        responsibility.responsible_email,
+        responsibility.assigned_at AS assigned_at,
+        responsibility.assigned_at AS responsibility_assigned_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '12 days'
+          ELSE NULL
+        END AS reminder_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '13 days'
+          ELSE NULL
+        END AS due_at,
 
 
         -- --------------------------------------------
@@ -313,6 +356,15 @@ async function getDocumentsForUser(userId) {
 
         AND p.is_active = TRUE
 
+      LEFT JOIN LATERAL (
+        SELECT a.responsible_user_id, u.name AS active_responsible_person,
+               u.email AS responsible_email, a.assigned_at
+          FROM document_responsibility_assignments a
+          JOIN users u ON u.id = a.responsible_user_id
+         WHERE a.document_id = d.id AND a.is_active = TRUE
+         ORDER BY a.assigned_at DESC, a.id DESC
+         LIMIT 1
+      ) responsibility ON TRUE
 
       -- --------------------------------------------
       -- CURRENT / LATEST REVISION
@@ -328,10 +380,12 @@ async function getDocumentsForUser(userId) {
         WHERE
           r.document_id = d.id
 
-          AND (
-            d.current_revision_id IS NULL
-            OR r.id = d.current_revision_id
-          )
+          -- Prefer current_revision_id when it points to a valid revision;
+          -- otherwise fall back to the latest valid revision.
+          -- In the supplied Mozambique VDRL, "Lot 1/2/3" and
+          -- "Common" are package metadata, not revision identifiers.
+          AND UPPER(BTRIM(COALESCE(r.revision_code, ''))) !~
+              '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
 
 
         ORDER BY
@@ -384,6 +438,21 @@ async function getDocumentById(id) {
 
         p.project_code,
         p.project_name,
+        responsibility.responsible_user_id,
+        COALESCE(
+          NULLIF(BTRIM(responsibility.active_responsible_person), ''),
+          NULLIF(BTRIM(d.responsible_person), '')
+        ) AS active_responsible_person,
+        responsibility.responsible_email,
+        responsibility.assigned_at AS assigned_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '12 days'
+          ELSE NULL
+        END AS reminder_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '13 days'
+          ELSE NULL
+        END AS due_at,
 
         r.id AS current_revision_record_id,
 
@@ -419,8 +488,28 @@ async function getDocumentById(id) {
         ON p.id = d.project_id
 
 
-      LEFT JOIN revisions r
-        ON r.id = d.current_revision_id
+      LEFT JOIN LATERAL (
+        SELECT a.responsible_user_id, u.name AS active_responsible_person,
+               u.email AS responsible_email, a.assigned_at
+          FROM document_responsibility_assignments a
+          JOIN users u ON u.id = a.responsible_user_id
+         WHERE a.document_id = d.id AND a.is_active = TRUE
+         ORDER BY a.assigned_at DESC, a.id DESC
+         LIMIT 1
+      ) responsibility ON TRUE
+
+      LEFT JOIN LATERAL (
+        SELECT rv.*
+          FROM revisions rv
+         WHERE rv.document_id = d.id
+           AND UPPER(BTRIM(COALESCE(rv.revision_code, ''))) !~
+               '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
+         ORDER BY
+           CASE WHEN rv.id = d.current_revision_id THEN 0 ELSE 1 END,
+           rv.sequence_order DESC NULLS LAST,
+           rv.id DESC
+         LIMIT 1
+      ) r ON TRUE
 
 
       WHERE d.id = $1
@@ -457,6 +546,21 @@ async function getCurrentRevision(documentId) {
         d.title,
 
         d.project_id,
+        responsibility.responsible_user_id,
+        COALESCE(
+          NULLIF(BTRIM(responsibility.active_responsible_person), ''),
+          NULLIF(BTRIM(d.responsible_person), '')
+        ) AS active_responsible_person,
+        responsibility.responsible_email,
+        responsibility.assigned_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '12 days'
+          ELSE NULL
+        END AS reminder_at,
+        CASE WHEN responsibility.assigned_at IS NOT NULL
+          THEN responsibility.assigned_at + INTERVAL '13 days'
+          ELSE NULL
+        END AS due_at,
 
 
         -- --------------------------------------------
@@ -500,8 +604,28 @@ async function getCurrentRevision(documentId) {
         ON p.id = d.project_id
 
 
-      LEFT JOIN revisions r
-        ON r.id = d.current_revision_id
+      LEFT JOIN LATERAL (
+        SELECT a.responsible_user_id, u.name AS active_responsible_person,
+               u.email AS responsible_email, a.assigned_at
+          FROM document_responsibility_assignments a
+          JOIN users u ON u.id = a.responsible_user_id
+         WHERE a.document_id = d.id AND a.is_active = TRUE
+         ORDER BY a.assigned_at DESC, a.id DESC
+         LIMIT 1
+      ) responsibility ON TRUE
+
+      LEFT JOIN LATERAL (
+        SELECT rv.*
+          FROM revisions rv
+         WHERE rv.document_id = d.id
+           AND UPPER(BTRIM(COALESCE(rv.revision_code, ''))) !~
+               '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
+         ORDER BY
+           CASE WHEN rv.id = d.current_revision_id THEN 0 ELSE 1 END,
+           rv.sequence_order DESC NULLS LAST,
+           rv.id DESC
+         LIMIT 1
+      ) r ON TRUE
 
 
       WHERE d.id = $1

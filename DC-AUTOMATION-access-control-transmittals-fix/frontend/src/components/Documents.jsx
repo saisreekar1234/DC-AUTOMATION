@@ -717,6 +717,10 @@ export default function Documents() {
                   </th>
 
                   <th>
+                    Responsible Person
+                  </th>
+
+                  <th>
                     Updated
                   </th>
 
@@ -902,8 +906,8 @@ function DocumentRow({
 
         <span className="revision-badge">
 
-          {document.revision_code ||
-            document.revision ||
+          {document.current_revision_code ||
+            document.currentRevision?.revision_code ||
             "—"}
 
         </span>
@@ -932,6 +936,12 @@ function DocumentRow({
 
       </td>
 
+      {/* RESPONSIBLE PERSON */}
+      <td>
+        <span className="responsible-person-cell">
+          {document.active_responsible_person || document.responsible_person || "Unassigned"}
+        </span>
+      </td>
 
       {/* UPDATED */}
 
@@ -1157,9 +1167,7 @@ function DocumentDetails({
 
   const currentRevisionCode =
     currentRevision?.revision_code ||
-    currentRevision?.revision ||
-    document?.revision_code ||
-    document?.revision ||
+    document?.current_revision_code ||
     "—";
 
 
@@ -1286,6 +1294,8 @@ function DocumentDetails({
         />
 
       </div>
+
+      <DocumentResponsibilityPanel document={document} />
 
 
       {/* ====================================================
@@ -1503,6 +1513,84 @@ function DocumentDetails({
   );
 }
 
+
+
+// ============================================================
+// DOCUMENT RESPONSIBILITY / 14-DAY CYCLE
+// ============================================================
+function DocumentResponsibilityPanel({ document }) {
+  const [users, setUsers] = useState([]);
+  const [selectedUser, setSelectedUser] = useState("");
+  const [assignment, setAssignment] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function load() {
+    try {
+      const [usersResponse, assignmentResponse] = await Promise.all([
+        api.get(`/documents/${document.id}/assignees`),
+        api.get(`/documents/${document.id}/responsibility`),
+      ]);
+      setUsers(Array.isArray(usersResponse.data) ? usersResponse.data : []);
+      const current = assignmentResponse.data?.assignment || null;
+      setAssignment(current);
+      setSelectedUser(current?.responsible_user_id ? String(current.responsible_user_id) : "");
+    } catch (error) {
+      // The panel remains usable for admins; the API will report permission errors on save.
+      console.warn("Unable to load responsibility details", error);
+    }
+  }
+
+  useEffect(() => { load(); }, [document.id]);
+
+  async function saveAssignment() {
+    if (!selectedUser) { setMessage("Select a responsible person first."); return; }
+    try {
+      setBusy(true); setMessage("");
+      const response = await api.put(`/documents/${document.id}/responsibility`, {
+        responsible_user_id: Number(selectedUser),
+      });
+      setAssignment(response.data.assignment);
+      setMessage("Responsible person assigned. The 14-day cycle has started.");
+    } catch (error) {
+      setMessage(error.response?.data?.message || "Unable to assign responsible person.");
+    } finally { setBusy(false); }
+  }
+
+  const assignedAt = assignment?.assigned_at ? new Date(assignment.assigned_at) : null;
+  const reminderAt = assignedAt ? new Date(assignedAt.getTime() + 12 * 86400000) : null;
+  const dueAt = assignedAt ? new Date(assignedAt.getTime() + 13 * 86400000) : null;
+  const dateLabel = (date) => date ? date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+
+  return (
+    <div className="current-revision-section responsibility-section">
+      <div className="section-heading">
+        <div><h4>Responsible Person & Submission Cycle</h4>
+          <p>Assignment starts a 14-calendar-day submission cycle.</p></div>
+      </div>
+      <div className="responsibility-controls">
+        <select value={selectedUser} onChange={(event) => setSelectedUser(event.target.value)} disabled={!users.length}>
+          <option value="">Select project member</option>
+          {users.map((user) => <option key={user.id} value={user.id}>{user.name} ({user.email})</option>)}
+        </select>
+        <button className="upload-button" onClick={saveAssignment} disabled={busy || !selectedUser}>
+          {busy ? "Saving..." : assignment ? "Reassign & Restart Cycle" : "Assign Responsible Person"}
+        </button>
+      </div>
+      {assignment && (
+        <div className="document-details-grid responsibility-dates">
+          <DetailItem label="Assigned To" value={assignment.responsible_name || assignment.responsible_email || "—"} />
+          <DetailItem label="Assignment Date" value={dateLabel(assignedAt)} />
+          <DetailItem label="Day-13 Reminder" value={dateLabel(reminderAt)} />
+          <DetailItem label="Day-14 Deadline" value={dateLabel(dueAt)} />
+          <DetailItem label="Reminder Sent" value={assignment.reminder_sent_at ? dateLabel(new Date(assignment.reminder_sent_at)) : "Not sent"} />
+        </div>
+      )}
+      {message && <p className="responsibility-message">{message}</p>}
+      {!users.length && <p className="responsibility-message">No active project members were returned. Check project membership and your access permissions.</p>}
+    </div>
+  );
+}
 
 // ============================================================
 // REVISION ROW

@@ -249,6 +249,7 @@ export default function DocumentExcelImportModal({
               <span>Current Status</span>
               <span>Document Type</span>
               <span>Discipline</span>
+              <span>Responsible Person</span>
             </div>
           </div>
 
@@ -288,7 +289,28 @@ export default function DocumentExcelImportModal({
 
                 <span>Rows skipped</span>
                 <b>{result.skipped_rows ?? 0}</b>
+
+                <span>Responsibility assignments created</span>
+                <b>{result.responsibility_assignments_created ?? 0}</b>
+
+                <span>Unmatched responsible-person names</span>
+                <b>{result.responsibility_names_unmatched?.length ?? 0}</b>
               </div>
+
+              {result.responsibility_names_unmatched?.length > 0 && (
+                <div className="excel-import-note">
+                  <strong>Names requiring project-user matching</strong>
+                  <ul>
+                    {result.responsibility_names_unmatched.map((item) => (
+                      <li key={item.name}>
+                        {item.name} — {item.document_count} document(s)
+                      </li>
+                    ))}
+                  </ul>
+                  These names were not assigned automatically. Add or correct
+                  the corresponding project users, then import the MDR again.
+                </div>
+              )}
             </div>
           )}
         </div>

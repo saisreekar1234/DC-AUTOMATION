@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
+const coverPageBulkRoutes = require("./routes/coverPageBulkRoutes"); // new claude
 
 dotenv.config();
 
@@ -8,8 +9,11 @@ const pool = require("./config/database");
 
 const projectRoutes = require("./routes/projectRoutes");
 const documentRoutes = require("./routes/documentRoutes");
+const documentResponsibilityRoutes = require("./routes/documentResponsibilityRoutes");
+const { startDocumentReminderJob } = require("./jobs/documentReminderJob");
 const revisionRoutes = require("./routes/revisionRoutes");
 const revisionRuleRoutes = require("./routes/revisionRuleRoutes");
+
 
 const customerTransmittalRoutes = require(
   "./routes/customerTransmittalRoutes"
@@ -73,6 +77,7 @@ app.use(express.json());
 app.use("/api/projects", projectRoutes);
 
 app.use("/api/documents", documentRoutes);
+app.use("/api/documents", documentResponsibilityRoutes);
 
 app.use("/api/revisions", revisionRoutes);
 
@@ -162,6 +167,7 @@ app.use(
   "/api/documents",
   documentImportRoutes
 );
+app.use("/api/cover-pages", coverPageBulkRoutes);  //new from claude
 // ============================================================
 // ROOT
 // ============================================================
@@ -201,4 +207,5 @@ const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  startDocumentReminderJob();
 });

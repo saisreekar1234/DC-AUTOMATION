@@ -10,7 +10,9 @@ async function getRevisions(documentId) {
     `SELECT *
      FROM revisions
      WHERE document_id = $1
-     ORDER BY sequence_order ASC`,
+       AND UPPER(BTRIM(COALESCE(revision_code, ''))) !~
+           '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
+     ORDER BY sequence_order ASC, id ASC`,
     [documentId]
   );
 
@@ -54,6 +56,8 @@ async function createRevision(documentId, revisionData) {
       `SELECT sequence_order
        FROM revisions
        WHERE document_id = $1
+       AND UPPER(BTRIM(COALESCE(revision_code, ''))) !~
+           '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
        ORDER BY sequence_order DESC
        LIMIT 1`,
       [documentId]
@@ -286,6 +290,8 @@ async function createNextRevision(
       `SELECT revision_code, sequence_order, revision_stage
        FROM revisions
        WHERE document_id = $1
+       AND UPPER(BTRIM(COALESCE(revision_code, ''))) !~
+           '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
        ORDER BY sequence_order DESC
        LIMIT 1`,
       [documentId]

@@ -171,3 +171,36 @@
   .projects-v3 .projects-hero h1 { font-size: 30px; }
   .projects-v3 .projects-hero p { font-size: 12px; }
 }
+
+
+/* Responsibility and revision register additions */
+.doc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.doc-table {
+  min-width: 1450px;
+}
+
+.responsible-person-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 145px;
+}
+
+.responsible-person-cell strong {
+  color: #172b4d;
+  font-weight: 650;
+  white-space: normal;
+}
+
+.responsible-person-cell small {
+  color: #748094;
+  font-size: 11px;
+}
+
+.doc-table td {
+  vertical-align: middle;
+}
