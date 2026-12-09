@@ -1,0 +1,51 @@
+.cpa-inline { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.cpa-link-button { background: none; border: 1px solid #c7d2e2; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: #1f3a5f; }
+.cpa-link-button:hover:not(:disabled) { background: #eef3fb; }
+.cpa-link-button:disabled { opacity: 0.6; cursor: wait; }
+.cpa-inline-error { color: #b42318; font-size: 11px; max-width: 260px; white-space: normal; }
+
+.cpa-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+.cpa-panel { background: #fff; border-radius: 12px; width: 640px; max-width: 100%; max-height: 92vh; overflow: auto; padding: 20px 22px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+.cpa-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.cpa-header h3 { margin: 0 0 4px; font-size: 18px; }
+.cpa-header p { margin: 0; color: #5b6b82; font-size: 13px; }
+.cpa-close { border: none; background: none; font-size: 20px; cursor: pointer; color: #5b6b82; }
+
+.cpa-list { margin: 14px 0; border: 1px solid #e3e8f0; border-radius: 8px; }
+.cpa-list-row { display: grid; grid-template-columns: 180px 1fr auto; gap: 10px; padding: 7px 10px; font-size: 12.5px; border-bottom: 1px solid #eef1f6; }
+.cpa-list-row:last-child { border-bottom: none; }
+.cpa-list-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #475569; }
+.cpa-list-row em { color: #64748b; font-style: normal; }
+.cpa-more { padding: 6px 10px; font-size: 12px; color: #64748b; }
+
+.cpa-levelup { background: #f8fafc; border: 1px solid #e3e8f0; border-radius: 8px; padding: 12px; }
+.cpa-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.cpa-fields { display: grid; grid-template-columns: 1fr 160px; gap: 10px; margin-top: 12px; }
+.cpa-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #475569; }
+.cpa-fields input { padding: 7px 9px; border: 1px solid #c7d2e2; border-radius: 6px; font-size: 13px; }
+.cpa-wide { grid-column: 1 / -1; }
+.cpa-note { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: #64748b; }
+
+.cpa-error { margin-top: 12px; padding: 9px 12px; background: #fef3f2; border: 1px solid #fecdca; color: #b42318; border-radius: 8px; font-size: 13px; }
+.cpa-result { margin-top: 12px; padding: 12px; background: #ecfdf3; border: 1px solid #abefc6; border-radius: 8px; font-size: 13px; }
+.cpa-result-actions { display: flex; gap: 8px; margin-top: 10px; }
+.cpa-failures { margin-top: 10px; padding: 8px 10px; background: #fffaeb; border: 1px solid #fedf89; border-radius: 6px; }
+.cpa-failures ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+
+.cpa-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.cpa-primary { background: #1d4ed8; color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; cursor: pointer; }
+.cpa-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.cpa-secondary { background: #fff; color: #1f3a5f; border: 1px solid #c7d2e2; border-radius: 8px; padding: 9px 16px; font-size: 13px; cursor: pointer; }
+
+.cpa-editor { display: flex; flex-direction: column; gap: 12px; }
+.cpa-editor textarea { width: 100%; min-height: 420px; font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.45; padding: 12px; border: 1px solid #c7d2e2; border-radius: 8px; box-sizing: border-box; resize: vertical; }
+.cpa-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.cpa-banner { padding: 10px 12px; border-radius: 8px; font-size: 13px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+.cpa-banner.warn { background: #fffaeb; border-color: #fedf89; color: #93370d; }
+.cpa-issues { margin: 0; padding-left: 18px; font-size: 12.5px; }
+.cpa-issues.errors { color: #b42318; }
+.cpa-issues.warnings { color: #93370d; }
+.cpa-summary { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: #475569; }
+.cpa-help { font-size: 12.5px; color: #334155; }
+.cpa-help summary { cursor: pointer; font-weight: 600; }
+.cpa-help pre { background: #f1f5f9; padding: 10px; border-radius: 6px; overflow: auto; font-size: 11.5px; }

@@ -1,0 +1,13 @@
+.mdr-panel { width: 720px; }
+.mdr-list { margin: 14px 0; border: 1px solid #e3e8f0; border-radius: 8px; max-height: 60vh; overflow: auto; }
+.mdr-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #eef1f6; }
+.mdr-row:last-child { border-bottom: none; }
+.mdr-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mdr-info strong { font-size: 13.5px; color: #1f3a5f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mdr-info span { font-size: 12px; color: #64748b; }
+.mdr-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef1f6; color: #475569; }
+.mdr-badge-active { background: #ecfdf3; color: #067647; }
+.mdr-badge-superseded { background: #f2f4f7; color: #667085; }
+.mdr-nofile { font-size: 12px; color: #98a2b3; cursor: help; }
+.mdr-empty { margin: 18px 0; color: #64748b; font-size: 13px; text-align: center; }
+.mdr-actions { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }

@@ -426,7 +426,7 @@ export default function ProjectTransmittals({
       );
 
 
-      await api.get(
+      await api.post(
         `/customer-transmittals/${transmittalId}/analyse`
       );
 
@@ -500,7 +500,7 @@ export default function ProjectTransmittals({
 
       setError("");
       setMappingItem(item);
-      setMappingSearch("");
+      setMappingSearch(item.suggested_document_number || item.extracted_title || item.description || "");
       setMappingDocuments([]);
       setMappingLoading(true);
 
@@ -611,6 +611,20 @@ export default function ProjectTransmittals({
     } finally {
 
       setMappingSaving(false);
+    }
+  }
+
+
+  async function processResponse(item) {
+    try {
+      setError("");
+      await api.post(`/customer-responses/item/${item.id}`);
+      const transmittalId = selectedTransmittal?.transmittal?.id || selectedTransmittal?.id;
+      if (transmittalId) await openTransmittal(transmittalId);
+      await loadTransmittals();
+    } catch (err) {
+      console.error("PROCESS CUSTOMER RESPONSE ERROR:", err);
+      setError(err.response?.data?.message || "Unable to process this customer response.");
     }
   }
 
@@ -813,11 +827,19 @@ export default function ProjectTransmittals({
                   <tr>
 
                     <th>
-                      DOCUMENT NUMBER
+                      CUSTOMER DOCUMENT NO.
                     </th>
 
                     <th>
-                      REVISION
+                      MATCHED VENDOR DOCUMENT NO.
+                    </th>
+
+                    <th>
+                      MATCHED DOCUMENT TITLE
+                    </th>
+
+                    <th>
+                      CUSTOMER REVISION / INTERNAL REVISION
                     </th>
 
                     <th>
@@ -855,33 +877,38 @@ export default function ProjectTransmittals({
                       >
 
                         <td>
-
                           <span className="project-code-badge">
-                            {
-                              item.customer_document_number ||
-                              "—"
-                            }
+                            {item.customer_document_number || "—"}
                           </span>
+                        </td>
 
+                        <td>
+                          {item.matched_vendor_document_number || item.suggested_vendor_document_number || item.extracted_vendor_document_number || "—"}
+                        </td>
+
+                        <td>
+                          <div className="project-description-cell">
+                            <strong>{item.matched_document_title || item.suggested_document_title || item.extracted_title || item.description || "—"}</strong>
+                            {(item.matched_document_number || item.suggested_document_number) && (
+                              <small>{item.matched_document_number || item.suggested_document_number}</small>
+                            )}
+                          </div>
+                        </td>
+
+                        <td>
+                          <div className="project-description-cell">
+                            <strong>{item.customer_revision || "—"} / {item.internal_revision || "—"}</strong>
+                            <small>{item.revision_match_status || "NOT_COMPARED"}</small>
+                          </div>
                         </td>
 
 
                         <td>
 
-                          {
-                            item.customer_revision ||
-                            "—"
-                          }
-
-                        </td>
-
-
-                        <td>
-
-                          {
-                            item.purpose_code ||
-                            "—"
-                          }
+                          <div className="project-description-cell">
+                            <strong>{item.purpose_code || "—"}</strong>
+                            <small>{item.response_type || "UNKNOWN"}</small>
+                          </div>
 
                         </td>
 
@@ -933,6 +960,21 @@ export default function ProjectTransmittals({
                             }
                           </span>
 
+                        </td>
+
+                        <td>
+                          <div className="project-row-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            {item.document_match_status !== "MATCHED" && (
+                              <button type="button" className="row-action" onClick={() => openMappingModal(item)}>
+                                Map document
+                              </button>
+                            )}
+                            {item.document_match_status === "MATCHED" && !item.response_processed && (
+                              <button type="button" className="row-action" onClick={() => processResponse(item)}>
+                                Process response
+                              </button>
+                            )}
+                          </div>
                         </td>
 
                       </tr>
@@ -1469,12 +1511,9 @@ export default function ProjectTransmittals({
                           .toLowerCase()
                           .includes(search) ||
 
-                        String(
-                          document.title ||
-                            ""
-                        )
-                          .toLowerCase()
-                          .includes(search)
+                        String(document.title || "").toLowerCase().includes(search) ||
+                        String(document.vendor_document_number || "").toLowerCase().includes(search) ||
+                        String(document.customer_document_number || "").toLowerCase().includes(search)
                       );
 
                     })
@@ -1525,22 +1564,13 @@ export default function ProjectTransmittals({
                         </strong>
 
                         <span
-                          style={{
-                            display:
-                              "block",
-                            marginTop:
-                              "4px",
-                            color:
-                              "#6b7280",
-                            fontSize:
-                              "13px",
-                          }}
+                          style={{ display: "block", marginTop: "4px", color: "#6b7280", fontSize: "13px" }}
                         >
-                          {
-                            document.title ||
-                            "No title"
-                          }
+                          {document.title || "No title"}
                         </span>
+                        <small style={{ display: "block", marginTop: "4px", color: "#526477" }}>
+                          Vendor: {document.vendor_document_number || "—"} · Customer: {document.customer_document_number || "—"}
+                        </small>
 
                       </button>
 

@@ -1,0 +1,52 @@
+/* Planning, reminders and revision actions on the Documents screen.
+   Classes start with dp- so they cannot clash with the existing styles. */
+
+.dp-muted { color: #8492a6; }
+
+.dp-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 10px 14px; background: #ecfdf3; border: 1px solid #abefc6; color: #067647; border-radius: 10px; font-size: 13px; }
+.dp-notice button { background: none; border: none; font-size: 18px; cursor: pointer; color: inherit; }
+
+/* reminder bar */
+.dp-reminder { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 16px; background: #fffaeb; border: 1px solid #fedf89; border-radius: 12px; color: #93370d; }
+.dp-reminder strong { margin-right: 10px; }
+.dp-reminder-actions { display: flex; gap: 8px; }
+.dp-reminder-actions button { background: #fff; border: 1px solid #f5c36b; color: #93370d; border-radius: 8px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
+.dp-reminder-actions button:hover { background: #fff3d6; }
+
+/* summary cards */
+.dp-metric-danger strong { color: #b42318; }
+.dp-metric-warning strong { color: #b54708; }
+
+/* due badges */
+.dp-due-cell { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.dp-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.dp-badge-overdue { background: #fee4e2; color: #b42318; }
+.dp-badge-due_soon { background: #fef0c7; color: #b54708; }
+.dp-badge-on_track { background: #e0f2fe; color: #0b5cad; }
+.dp-badge-done { background: #dcfae6; color: #067647; }
+.dp-row-overdue td { background: #fffbfa; }
+
+/* row buttons */
+.dp-row-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+/* buttons */
+.dp-primary-button { background: #1d4ed8; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.dp-primary-button:hover:not(:disabled) { background: #1e40af; }
+.dp-primary-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.dp-ghost-button { background: #fff; color: #1f3a5f; border: 1px solid #c7d2e2; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.dp-ghost-button:hover:not(:disabled) { background: #f1f5fb; }
+.dp-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* details: planning and raise-revision blocks */
+.dp-planning, .dp-raise { margin-top: 20px; padding: 16px; border: 1px solid #e3e8f0; border-radius: 12px; background: #fbfcfe; }
+.dp-planning-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-top: 10px; }
+.dp-planning-summary label { display: block; font-size: 11.5px; color: #64748b; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.03em; }
+.dp-planning-summary strong { font-size: 14px; }
+
+.dp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+.dp-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #475569; }
+.dp-form input { padding: 8px 10px; border: 1px solid #c7d2e2; border-radius: 8px; font-size: 13px; background: #fff; }
+.dp-form input:focus { outline: 2px solid #bfd3ff; border-color: #6f9cf5; }
+.dp-wide { grid-column: 1 / -1; }
+.dp-form-error { grid-column: 1 / -1; padding: 9px 12px; background: #fef3f2; border: 1px solid #fecdca; color: #b42318; border-radius: 8px; font-size: 13px; }
+.dp-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }

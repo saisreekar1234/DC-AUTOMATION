@@ -722,6 +722,9 @@ function ProjectWorkspace({ project, onBack }) {
                     <th>DOCUMENT NUMBER</th>
                     <th>TITLE</th>
                     <th>CUSTOMER DOCUMENT</th>
+                    <th>VENDOR DOCUMENT</th>
+                    <th>CUSTOMER RESPONSE</th>
+                    <th>CUSTOMER REV.</th>
                     <th>REVISION</th>
                     <th>STAGE</th>
                     <th>STATUS</th>
@@ -771,6 +774,29 @@ function ProjectWorkspace({ project, onBack }) {
 
                         <td>
                           {d.customer_document_number || "—"}
+                        </td>
+
+                        <td>
+                          {d.vendor_document_number || "—"}
+                        </td>
+
+                        <td>
+                          {d.latest_customer_response_code ? (
+                            <div className="responsible-person-cell">
+                              <strong>{d.latest_customer_response_code} · {d.latest_customer_response_type || "Unknown"}</strong>
+                              <small>{d.latest_customer_transmittal_reference || "Customer transmittal"}</small>
+                              <small>{d.latest_customer_response_processed ? "Response processed" : "Awaiting processing"}</small>
+                            </div>
+                          ) : "—"}
+                        </td>
+
+                        <td>
+                          {d.latest_customer_revision ? (
+                            <div className="responsible-person-cell">
+                              <strong>{d.latest_customer_revision}</strong>
+                              <small>{d.latest_customer_revision_match_status || "Not compared"}</small>
+                            </div>
+                          ) : "—"}
                         </td>
 
                         <td>

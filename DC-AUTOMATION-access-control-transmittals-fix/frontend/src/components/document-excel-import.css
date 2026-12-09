@@ -288,3 +288,24 @@
     width: 100%;
   }
 }
+
+/* Universal MDR mapping review */
+.universal-mdr-modal{width:min(1040px,96vw);max-height:92vh;overflow:auto}
+.universal-mdr-mapping{display:grid;gap:14px;margin-top:16px;padding:14px;border:1px solid #dbe3ec;border-radius:12px;background:#fbfdff}
+.universal-mdr-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.universal-mdr-section-title>div{display:grid;gap:3px}.universal-mdr-section-title small,.universal-mdr-help{color:#64748b;font-size:12px}
+.universal-mdr-section-title select{max-width:320px}
+.universal-mdr-header-settings{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:10px;background:#f1f5f9;border-radius:8px}
+.universal-mdr-header-settings label{display:grid;gap:4px;font-size:12px;font-weight:600}
+.universal-mdr-header-settings input,.universal-mdr-header-settings select{padding:7px;border:1px solid #cbd5e1;border-radius:6px;background:white}
+.universal-mdr-header-settings>span{font-size:12px;color:#475569;padding-bottom:8px}
+.universal-mdr-field-map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px}
+.universal-mdr-field-map label{display:grid;gap:4px;min-width:0}.universal-mdr-field-map label span{font-size:12px;font-weight:600;color:#334155}
+.universal-mdr-field-map select{width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:white;font-size:12px}
+.universal-mdr-samples{overflow:auto;border:1px solid #e2e8f0;border-radius:8px;background:white}
+.universal-mdr-samples table{width:100%;border-collapse:collapse;font-size:12px}.universal-mdr-samples th,.universal-mdr-samples td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;max-width:260px;overflow-wrap:anywhere}
+@media(max-width:700px){.universal-mdr-field-map{grid-template-columns:1fr}.universal-mdr-section-title{align-items:stretch;flex-direction:column}.universal-mdr-section-title select{max-width:none}}
+.universal-mdr-date-order{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;font-weight:600;color:#334155}
+.universal-mdr-date-order select{padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;background:#fff}
+.universal-mdr-header-settings button{margin-left:auto}
+@media(max-width:700px){.universal-mdr-header-settings button{margin-left:0}}
