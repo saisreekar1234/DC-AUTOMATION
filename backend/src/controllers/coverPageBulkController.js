@@ -20,6 +20,13 @@ function isAdmin(req) {
   return String((req.user && req.user.role) || "").toLowerCase() === "admin";
 }
 
+// Raising revisions changes data, so it is limited to administrators and
+// document controllers. Everyone with project access may still print covers.
+function canLevelUp(req) {
+  const role = String((req.user && req.user.role) || "").toLowerCase();
+  return role === "admin" || role.indexOf("controller") !== -1;
+}
+
 // Decide which documents to work on and drop the ones the user may not touch.
 async function resolveDocuments(req, body) {
   const document_ids = body.document_ids;
@@ -64,6 +71,28 @@ async function resolveDocuments(req, body) {
   return { allowed: allowed, denied: denied };
 }
 
+// Why the next revision is being raised: the latest customer transmittal of the document.
+async function customerTransmittalReason(documentId) {
+  try {
+    const found = await pool.query(
+      "SELECT id, project_id, document_number, customer_document_number, vendor_document_number FROM documents WHERE id = $1",
+      [documentId]
+    );
+    if (!found.rows.length) return null;
+    const { attachLatestTransmittals } = require("../services/documentTransmittalService");
+    const latest = (await attachLatestTransmittals([found.rows[0]]))[0];
+    if (!latest || !latest.latest_customer_transmittal_reference) return null;
+
+    let text = "Customer transmittal " + latest.latest_customer_transmittal_reference;
+    if (latest.latest_customer_transmittal_date) text += " dated " + latest.latest_customer_transmittal_date;
+    if (latest.latest_customer_revision) text += " (Rev " + latest.latest_customer_revision + ")";
+    if (latest.latest_customer_response_code) text += ", code " + latest.latest_customer_response_code;
+    return text;
+  } catch (error) {
+    return null;
+  }
+}
+
 // POST /api/cover-pages/bulk
 // {
 //   "document_ids": [1, 2, 3]        // OR "project_id": 5 (all its documents)
@@ -80,6 +109,12 @@ async function bulkCoverPages(req, res) {
   try {
     const body = req.body || {};
     const level_up = body.level_up;
+
+    if (level_up && !canLevelUp(req)) {
+      return res.status(403).json({
+        message: "Only administrators and document controllers can raise revisions",
+      });
+    }
     const resolved = await resolveDocuments(req, body);
     const allowed = resolved.allowed;
     const denied = resolved.denied;
@@ -110,10 +145,15 @@ async function bulkCoverPages(req, res) {
 
       for (const doc of allowed) {
         try {
+          let reason = level_up.reason_for_issue || null;
+          if (!reason) {
+            // "Comments per customer transmittal ADNOC-050 dated 05-Oct-2026 (Rev B)"
+            reason = await customerTransmittalReason(doc.id);
+          }
           await revisionService.createNextRevision(doc.id, {
             issue_purpose: level_up.issue_purpose,
             status: level_up.status || null,
-            reason_for_issue: level_up.reason_for_issue || null,
+            reason_for_issue: reason,
             revision_date:
               level_up.revision_date || new Date().toISOString().slice(0, 10),
             created_by: req.user.user_id,

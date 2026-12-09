@@ -3,8 +3,8 @@ const path = require("path");
 const pool = require("../config/database");
 
 const TEMPLATE_ROOT = path.resolve(
-  __dirname,
-  "../../templates/cover-pages"
+  process.env.COVER_PAGE_TEMPLATE_ROOT ||
+    path.join(__dirname, "../../templates/cover-pages")
 );
 
 function safeProjectCode(value) {

@@ -1,4 +1,5 @@
 const pool = require("../config/database");
+const { attachLatestTransmittals, sortDocuments } = require("./documentTransmittalService");
 
 
 // ======================================================
@@ -100,8 +101,10 @@ async function getDocuments(projectId = null) {
     values.push(projectId);
 
     projectClause =
-      "WHERE d.project_id = $1";
+      "WHERE d.project_id = $1 AND d.register_batch_id = p.active_register_batch_id";
 
+  } else {
+    projectClause = "WHERE d.register_batch_id = p.active_register_batch_id";
   }
 
 
@@ -243,14 +246,14 @@ async function getDocuments(projectId = null) {
 
 
       ORDER BY
-        d.created_at DESC,
-        d.id DESC
+        d.document_number ASC,
+        d.id ASC
     `,
     values
   );
 
 
-  return result.rows;
+  return sortDocuments(await attachLatestTransmittals(result.rows));
 
 }
 
@@ -406,16 +409,17 @@ async function getDocumentsForUser(userId) {
       ) r
         ON TRUE
 
+      WHERE d.register_batch_id = p.active_register_batch_id
 
       ORDER BY
-        d.created_at DESC,
-        d.id DESC
+        d.document_number ASC,
+        d.id ASC
     `,
     [userId]
   );
 
 
-  return result.rows;
+  return sortDocuments(await attachLatestTransmittals(result.rows));
 
 }
 
@@ -520,7 +524,9 @@ async function getDocumentById(id) {
   );
 
 
-  return result.rows[0] || null;
+  const found = result.rows[0] || null;
+  if (!found) return null;
+  return (await attachLatestTransmittals([found]))[0];
 
 }
 

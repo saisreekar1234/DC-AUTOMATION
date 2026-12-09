@@ -1,0 +1,440 @@
+{
+  "layout_config": {
+    "page": "A4 595.22x841",
+    "clear_regions": [
+      {
+        "pages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "x": 128,
+        "y": 713,
+        "width": 333.5,
+        "height": 38
+      },
+      {
+        "pages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "x": 128,
+        "y": 676.8,
+        "width": 333.5,
+        "height": 13.4
+      },
+      {
+        "pages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "x": 515,
+        "y": 695.2,
+        "width": 52,
+        "height": 15.4
+      },
+      {
+        "pages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "x": 515,
+        "y": 677,
+        "width": 52,
+        "height": 15.8
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 85,
+        "y": 438,
+        "width": 410,
+        "height": 24
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 174,
+        "y": 375.5,
+        "width": 61,
+        "height": 15.5
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 437,
+        "y": 216.5,
+        "width": 132,
+        "height": 18
+      },
+      {
+        "pages": [
+          2
+        ],
+        "x": 73.5,
+        "y": 563.6,
+        "width": 69.0,
+        "height": 28.4
+      },
+      {
+        "pages": [
+          2
+        ],
+        "x": 145.4,
+        "y": 563.6,
+        "width": 78.1,
+        "height": 28.4
+      },
+      {
+        "pages": [
+          2
+        ],
+        "x": 226.5,
+        "y": 563.6,
+        "width": 102.8,
+        "height": 28.4
+      },
+      {
+        "pages": [
+          2
+        ],
+        "x": 332.3,
+        "y": 563.6,
+        "width": 234.4,
+        "height": 28.4
+      },
+      {
+        "pages": [
+          3
+        ],
+        "x": 110,
+        "y": 619,
+        "width": 452,
+        "height": 15
+      },
+      {
+        "pages": [
+          4
+        ],
+        "x": 94,
+        "y": 374,
+        "width": 350,
+        "height": 17
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 73.6,
+        "y": 274.5,
+        "width": 29.10000000000001,
+        "height": 32.6
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 105.7,
+        "y": 274.5,
+        "width": 65.2,
+        "height": 32.6
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 173.9,
+        "y": 274.5,
+        "width": 220.6,
+        "height": 32.6
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 397.5,
+        "y": 274.5,
+        "width": 55.19999999999999,
+        "height": 32.6
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 455.7,
+        "y": 274.5,
+        "width": 55.19999999999999,
+        "height": 32.6
+      },
+      {
+        "pages": [
+          1
+        ],
+        "x": 513.9,
+        "y": 274.5,
+        "width": 55.200000000000045,
+        "height": 32.6
+      }
+    ],
+    "strip_annotations": true
+  },
+  "field_mappings": [
+    {
+      "pages": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "x": 130,
+      "y": 713,
+      "width": 329.5,
+      "height": 38,
+      "fontSize": 10,
+      "whiteout": false,
+      "source": "document.title",
+      "fontWeight": "bold",
+      "align": "center",
+      "wrap": true,
+      "maxLines": 2,
+      "minFontSize": 6
+    },
+    {
+      "pages": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "x": 130,
+      "y": 679.5,
+      "width": 329.5,
+      "height": 12,
+      "fontSize": 10,
+      "whiteout": false,
+      "source": "document.customer_document_number",
+      "fontWeight": "bold",
+      "align": "center"
+    },
+    {
+      "pages": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "x": 513.5,
+      "y": 699.4,
+      "width": 54.6,
+      "height": 12,
+      "fontSize": 10,
+      "whiteout": false,
+      "source": "revision.revision_code",
+      "align": "center"
+    },
+    {
+      "pages": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "x": 513.5,
+      "y": 681.4,
+      "width": 54.6,
+      "height": 12,
+      "fontSize": 10,
+      "whiteout": false,
+      "source": "computed.page_label",
+      "align": "center"
+    },
+    {
+      "pages": [
+        1
+      ],
+      "x": 75,
+      "y": 433.5,
+      "width": 407,
+      "height": 36,
+      "fontSize": 16,
+      "whiteout": false,
+      "source": "document.title",
+      "align": "center",
+      "wrap": true,
+      "maxLines": 3,
+      "minFontSize": 9,
+      "lineHeight": 1.25
+    },
+    {
+      "pages": [
+        1
+      ],
+      "x": 174,
+      "y": 380.1,
+      "width": 61,
+      "height": 12,
+      "fontSize": 9,
+      "whiteout": false,
+      "source": "document.doc_class",
+      "align": "center"
+    },
+    {
+      "pages": [
+        1
+      ],
+      "x": 438,
+      "y": 222.7,
+      "width": 130,
+      "height": 12,
+      "fontSize": 9,
+      "whiteout": false,
+      "source": "document.document_number",
+      "fontWeight": "bold"
+    },
+    {
+      "pages": [
+        3
+      ],
+      "x": 100,
+      "y": 623.6,
+      "width": 462,
+      "height": 12,
+      "fontSize": 10,
+      "whiteout": false,
+      "template": "Appendix 1 - {document.title} ............. 4",
+      "minFontSize": 6
+    },
+    {
+      "pages": [
+        4
+      ],
+      "x": 98,
+      "y": 378.2,
+      "width": 460,
+      "height": 12,
+      "fontSize": 11,
+      "whiteout": false,
+      "template": "Appendix 1 -{document.title}",
+      "fontWeight": "bold",
+      "minFontSize": 6
+    }
+  ],
+  "table_mappings": [
+    {
+      "type": "revision_history",
+      "pages": [
+        1
+      ],
+      "x": 72.1,
+      "bodyFontSize": 9,
+      "dateFormat": "DD-MM-YYYY",
+      "rowSlots": [
+        {
+          "y": 273.3,
+          "height": 34.9
+        },
+        {
+          "y": 308.2,
+          "height": 22.0
+        },
+        {
+          "y": 330.2,
+          "height": 21.9
+        },
+        {
+          "y": 352.1,
+          "height": 22.0
+        }
+      ],
+      "columns": [
+        {
+          "key": "revision_code",
+          "width": 32.1,
+          "align": "center"
+        },
+        {
+          "key": "revision_date",
+          "width": 68.2,
+          "align": "center"
+        },
+        {
+          "key": "description",
+          "width": 223.6,
+          "align": "center"
+        },
+        {
+          "key": "prepared_by",
+          "width": 58.2,
+          "format": "initials",
+          "signature": true
+        },
+        {
+          "key": "reviewed_by",
+          "width": 58.2,
+          "format": "initials",
+          "signature": true
+        },
+        {
+          "key": "approved_by",
+          "width": 58.2,
+          "format": "initials",
+          "signature": true
+        }
+      ]
+    },
+    {
+      "type": "revision_history",
+      "pages": [
+        2
+      ],
+      "x": 72.0,
+      "bodyFontSize": 10,
+      "dateFormat": "DD-MM-YYYY",
+      "rowSlots": [
+        {
+          "y": 562.4,
+          "height": 30.6
+        },
+        {
+          "y": 531.8,
+          "height": 30.6
+        },
+        {
+          "y": 501.2,
+          "height": 30.6
+        },
+        {
+          "y": 470.6,
+          "height": 30.6
+        },
+        {
+          "y": 440.0,
+          "height": 30.6
+        }
+      ],
+      "columns": [
+        {
+          "key": "revision_code",
+          "width": 71.9,
+          "align": "center"
+        },
+        {
+          "key": "revision_date",
+          "width": 81.1,
+          "align": "center"
+        }
+      ]
+    }
+  ],
+  "logo_config": []
+}

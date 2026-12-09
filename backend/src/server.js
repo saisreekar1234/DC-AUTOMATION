@@ -1,90 +1,137 @@
+
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
-const coverPageBulkRoutes = require("./routes/coverPageBulkRoutes"); // new claude
 
 dotenv.config();
 
+// ============================================================
+// DATABASE
+// ============================================================
+
 const pool = require("./config/database");
-
-const projectRoutes = require("./routes/projectRoutes");
-const documentRoutes = require("./routes/documentRoutes");
-const documentResponsibilityRoutes = require("./routes/documentResponsibilityRoutes");
-const { startDocumentReminderJob } = require("./jobs/documentReminderJob");
-const revisionRoutes = require("./routes/revisionRoutes");
-const revisionRuleRoutes = require("./routes/revisionRuleRoutes");
-
-
-const customerTransmittalRoutes = require(
-  "./routes/customerTransmittalRoutes"
-);
-
-const revisionVerificationRoutes =
-  require("./routes/revisionVerificationRoutes");
-
-const customerResponseRoutes =
-  require("./routes/customerResponseRoutes");
-
-const signatureRoutes =
-  require("./routes/signatureRoutes");
-
-const documentApprovalRoutes =
-  require("./routes/documentApprovalRoutes");
-
-const revisionWorkflowRoutes =
-  require("./routes/revisionWorkflowRoutes");
-
-const authRoutes =
-  require("./routes/authRoutes");
-
-const userRoutes =
-  require("./routes/userRoutes");
-
-const profileRoutes =
-  require("./routes/profileRoutes");
-
-const projectMemberRoutes =
-  require("./routes/projectMemberRoutes");
-
-// ============================================================
-// COVER PAGE
-// ============================================================
-
-const projectCoverPageTemplateRoutes =
-  require("./routes/projectCoverPageTemplateRoutes");
-
-const projectCoverPageConfigRoutes =
-  require("./routes/projectCoverPageConfigRoutes");
-
-const documentImportRoutes =
-  require(
-    "./routes/documentImportRoutes"
-  );
-
-// ============================================================
-// APP
-// ============================================================
-
-const app = express();
-
-app.use(cors());
-app.use(express.json());
 
 // ============================================================
 // CORE ROUTES
 // ============================================================
 
+const projectRoutes = require("./routes/projectRoutes");
+const documentRoutes = require("./routes/documentRoutes");
+const documentResponsibilityRoutes = require("./routes/documentResponsibilityRoutes");
+
+const revisionRoutes = require("./routes/revisionRoutes");
+const revisionRuleRoutes = require("./routes/revisionRuleRoutes");
+
+// ============================================================
+// TRANSMITTAL ROUTES
+// ============================================================
+
+const customerTransmittalRoutes = require(
+  "./routes/customerTransmittalRoutes"
+);
+
+const customerResponseRoutes = require(
+  "./routes/customerResponseRoutes"
+);
+
+// ============================================================
+// REVISION / WORKFLOW ROUTES
+// ============================================================
+
+const revisionVerificationRoutes = require(
+  "./routes/revisionVerificationRoutes"
+);
+
+const revisionWorkflowRoutes = require(
+  "./routes/revisionWorkflowRoutes"
+);
+
+const documentApprovalRoutes = require(
+  "./routes/documentApprovalRoutes"
+);
+
+const signatureRoutes = require(
+  "./routes/signatureRoutes"
+);
+
+// ============================================================
+// AUTHENTICATION / USERS
+// ============================================================
+
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const profileRoutes = require("./routes/profileRoutes");
+const projectMemberRoutes = require("./routes/projectMemberRoutes");
+
+// ============================================================
+// COVER PAGE ROUTES
+// ============================================================
+
+const coverPageBulkRoutes = require(
+  "./routes/coverPageBulkRoutes"
+);
+
+const projectCoverPageTemplateRoutes = require(
+  "./routes/projectCoverPageTemplateRoutes"
+);
+
+const projectCoverPageConfigRoutes = require(
+  "./routes/projectCoverPageConfigRoutes"
+);
+
+// ============================================================
+// DOCUMENT IMPORT
+// ============================================================
+
+const documentImportRoutes = require(
+  "./routes/documentImportRoutes"
+);
+
+// ============================================================
+// MDR SOURCE FILE ROUTES
+// ============================================================
+
+const mdrFileRoutes = require(
+  "./routes/mdrFileRoutes"
+);
+
+// ============================================================
+// BACKGROUND JOBS
+// ============================================================
+
+const {
+  startDocumentReminderJob
+} = require("./jobs/documentReminderJob");
+
+// ============================================================
+// EXPRESS APPLICATION
+// ============================================================
+
+const app = express();
+
+app.use(cors());
+
+app.use(express.json());
+
+// ============================================================
+// CORE API ROUTES
+// ============================================================
+
 app.use("/api/projects", projectRoutes);
 
 app.use("/api/documents", documentRoutes);
-app.use("/api/documents", documentResponsibilityRoutes);
+
+app.use(
+  "/api/documents",
+  documentResponsibilityRoutes
+);
 
 app.use("/api/revisions", revisionRoutes);
 
 app.use("/api/revision-rules", revisionRuleRoutes);
 
 // ============================================================
-// TRANSMITTALS
+// CUSTOMER TRANSMITTALS
 // ============================================================
 
 app.use(
@@ -92,8 +139,13 @@ app.use(
   customerTransmittalRoutes
 );
 
+app.use(
+  "/api/customer-responses",
+  customerResponseRoutes
+);
+
 // ============================================================
-// REVISION / WORKFLOW
+// REVISION / APPROVAL / SIGNATURE WORKFLOW
 // ============================================================
 
 app.use(
@@ -102,13 +154,8 @@ app.use(
 );
 
 app.use(
-  "/api/customer-responses",
-  customerResponseRoutes
-);
-
-app.use(
-  "/api/signatures",
-  signatureRoutes
+  "/api/revision-workflow",
+  revisionWorkflowRoutes
 );
 
 app.use(
@@ -117,8 +164,8 @@ app.use(
 );
 
 app.use(
-  "/api/revision-workflow",
-  revisionWorkflowRoutes
+  "/api/signatures",
+  signatureRoutes
 );
 
 // ============================================================
@@ -131,7 +178,7 @@ app.use(
 );
 
 // ============================================================
-// USERS / MEMBERS
+// USERS / PROJECT MEMBERS
 // ============================================================
 
 app.use(
@@ -150,7 +197,7 @@ app.use(
 );
 
 // ============================================================
-// COVER PAGE
+// COVER PAGE MANAGEMENT
 // ============================================================
 
 app.use(
@@ -164,22 +211,41 @@ app.use(
 );
 
 app.use(
+  "/api/cover-pages",
+  coverPageBulkRoutes
+);
+
+// ============================================================
+// DOCUMENT REGISTER IMPORT
+// ============================================================
+
+app.use(
   "/api/documents",
   documentImportRoutes
 );
-app.use("/api/cover-pages", coverPageBulkRoutes);  //new from claude
+
 // ============================================================
-// ROOT
+// MDR SOURCE FILE MANAGEMENT
+// ============================================================
+
+app.use(
+  "/api/mdr-files",
+  mdrFileRoutes
+);
+
+// ============================================================
+// ROOT API
 // ============================================================
 
 app.get("/", (req, res) => {
   res.json({
     message: "Document Control System API is running",
+    status: "OK"
   });
 });
 
 // ============================================================
-// DATABASE TEST
+// DATABASE CONNECTION TEST
 // ============================================================
 
 app.get("/api/test-db", async (req, res) => {
@@ -188,24 +254,31 @@ app.get("/api/test-db", async (req, res) => {
 
     res.json({
       message: "PostgreSQL connection successful",
-      time: result.rows[0].now,
+      time: result.rows[0].now
     });
+
   } catch (error) {
-    console.error(error);
+    console.error(
+      "Database connection error:",
+      error
+    );
 
     res.status(500).json({
-      message: "Database connection failed",
+      message: "Database connection failed"
     });
   }
 });
 
 // ============================================================
-// SERVER
+// SERVER STARTUP
 // ============================================================
 
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(
+    `Document Control API running on port ${PORT}`
+  );
+
   startDocumentReminderJob();
 });

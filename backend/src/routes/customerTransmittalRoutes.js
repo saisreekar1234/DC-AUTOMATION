@@ -78,6 +78,14 @@ router.post(
 // 4. ANALYSE CUSTOMER TRANSMITTAL
 // ======================================================
 
+// Analysis changes database state, so POST is the preferred method.
+router.post(
+  "/:id/analyse",
+  authMiddleware,
+  analyseTransmittal
+);
+
+// Retain GET temporarily for compatibility with older frontend builds.
 router.get(
   "/:id/analyse",
   authMiddleware,

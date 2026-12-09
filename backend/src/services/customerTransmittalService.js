@@ -5,6 +5,7 @@ const {
   extractTransmittalHeader,
   extractDocumentRows,
 } = require("./pdfAnalysisService");
+const transmittalText = require("./transmittalTextParser");
 
 
 // ======================================================
@@ -84,9 +85,11 @@ async function analyseTransmittal(transmittalId) {
     // Extract header
     // --------------------------------------------------
 
+    // layout-specific reader first, generic reader fills the gaps (works for any customer)
     const header =
-      extractTransmittalHeader(
-        pdfResult.text
+      transmittalText.mergeHeaders(
+        extractTransmittalHeader(pdfResult.text),
+        transmittalText.extractHeaderGeneric(pdfResult.text)
       );
 
 
@@ -94,9 +97,22 @@ async function analyseTransmittal(transmittalId) {
     // Extract document rows
     // --------------------------------------------------
 
+    // The documents of the ACTIVE register of this project: transmittal rows are matched to
+    // them by number (case / hyphen look-alikes ignored), never to an old replaced register.
+    const knownResult = await client.query(
+      `SELECT d.id, d.document_number, d.customer_document_number, d.vendor_document_number
+         FROM documents d
+         JOIN projects p ON p.id = d.project_id
+        WHERE d.project_id = $1
+          AND d.register_batch_id = p.active_register_batch_id`,
+      [transmittal.project_id]
+    );
+    const knownDocuments = knownResult.rows;
+
     const documents =
-      extractDocumentRows(
-        pdfResult.text
+      transmittalText.mergeRows(
+        extractDocumentRows(pdfResult.text),
+        transmittalText.extractKnownDocumentRows(pdfResult.text, knownDocuments)
       );
 
 
@@ -189,24 +205,12 @@ async function analyseTransmittal(transmittalId) {
       // We do NOT guess if there is no match.
       // ----------------------------------------------
 
-      const documentResult =
-        await client.query(
-          `SELECT id
-           FROM documents
-           WHERE project_id = $1
-             AND customer_document_number = $2
-           LIMIT 1`,
-          [
-            transmittal.project_id,
-            document.document_number,
-          ]
-        );
-
-
       const internalDocumentId =
-        documentResult.rows.length > 0
-          ? documentResult.rows[0].id
-          : null;
+        document.matched_document_id ||
+        transmittalText.matchDocumentId(
+          document.document_number,
+          knownDocuments
+        );
 
 
       // ----------------------------------------------

@@ -89,9 +89,30 @@ async function uploadTemplate(req, res) {
       req.file
     );
 
+    // Read the new template and draft its field layout automatically.
+    // Failure here never fails the upload: the admin can still configure by hand.
+    let analysis = null;
+    try {
+      const fs = require("fs");
+      const { analyzeTemplate } = require("../services/coverPageTemplateAnalyzer");
+      const projectCoverPageConfigService = require("../services/projectCoverPageConfigService");
+
+      const result = await analyzeTemplate(fs.readFileSync(template.template_file_path));
+      const found = result.config.field_mappings.length || result.config.table_mappings.length;
+
+      if (found) {
+        await projectCoverPageConfigService.saveConfig(projectId, result.config, req.user.user_id);
+      }
+
+      analysis = { saved: !!found, report: result.report };
+    } catch (analysisError) {
+      console.warn("COVER PAGE AUTO-ANALYSIS FAILED:", analysisError.message);
+    }
+
     return res.status(201).json({
       message: "Cover-page template uploaded successfully",
       template,
+      analysis,
     });
   } catch (error) {
     console.error("UPLOAD COVER PAGE TEMPLATE ERROR:", error);

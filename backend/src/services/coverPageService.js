@@ -3,6 +3,7 @@ const path = require("path");
 const { PDFDocument, PDFName, rgb, StandardFonts } = require("pdf-lib");
 const pool = require("../config/database");
 const projectCoverPageConfigService = require("./projectCoverPageConfigService");
+const { lookupCustom } = require("./mdrRevisionParser");
 
 const BACKEND_ROOT = path.resolve(__dirname, "../..");
 
@@ -20,6 +21,15 @@ function safeCode(projectCode) {
   return String(projectCode || "").trim().replace(/[^a-zA-Z0-9.-]+/g, "");
 }
 
+// The upload service saves into a folder named with "_" in place of unusual
+// characters ("ABC 123" -> "ABC_123"), while safeCode() above strips them
+// ("ABC123"). Look in both so an uploaded template is always found.
+function codeVariants(projectCode) {
+  const raw = String(projectCode || "").trim();
+  const underscored = raw.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  return [...new Set([safeCode(raw), underscored].filter(Boolean))];
+}
+
 function resolveTemplatePath(projectCode, savedPath) {
   const candidates = [];
   if (savedPath) {
@@ -27,9 +37,11 @@ function resolveTemplatePath(projectCode, savedPath) {
       path.isAbsolute(savedPath) ? savedPath : path.resolve(BACKEND_ROOT, savedPath)
     );
   }
-  candidates.push(path.join(TEMPLATE_ROOT, safeCode(projectCode), "cover-page.pdf"));
-  // legacy folder name used in some uploads ("template" instead of "templates")
-  candidates.push(path.join(BACKEND_ROOT, "template/cover-pages", safeCode(projectCode), "cover-page.pdf"));
+  for (const code of codeVariants(projectCode)) {
+    candidates.push(path.join(TEMPLATE_ROOT, code, "cover-page.pdf"));
+    // legacy folder name used in some uploads ("template" instead of "templates")
+    candidates.push(path.join(BACKEND_ROOT, "template/cover-pages", code, "cover-page.pdf"));
+  }
 
   const found = candidates.find((p) => fs.existsSync(p));
   if (!found) {
@@ -47,6 +59,29 @@ function resolveTemplatePath(projectCode, savedPath) {
 // HELPERS
 // ======================================================
 
+// ======================================================
+// PDF TEXT SANITISATION (one copy only)
+// The built-in PDF fonts cannot draw every Unicode character (for example
+// the non-breaking hyphen U+2010 or curly quotes) and pdf-lib throws
+// "WinAnsi cannot encode". Replace them with plain equivalents first.
+// ======================================================
+
+function sanitizePdfText(value) {
+  if (value === null || value === undefined) return "";
+
+  return String(value)
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2212]/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u00A0/g, " ")
+    .replace(/\u2026/g, "...")
+    .replace(/\u2022/g, "-")
+    .replace(/[\r\n\t]+/g, " ")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, " ");
+}
+
 function formatDate(value, format) {
   if (!value) return "";
   const d = new Date(value);
@@ -55,6 +90,7 @@ function formatDate(value, format) {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const mon = d.toLocaleString("en-GB", { month: "short" });
   if (format === "DD-MMM-YYYY") return `${dd}-${mon}-${d.getFullYear()}`;
+  if (format === "D-MMM-YYYY") return `${d.getDate()}-${mon}-${d.getFullYear()}`;
   if (format === "DD/MM/YYYY") return `${dd}/${mm}/${d.getFullYear()}`;
   return `${dd}-${mm}-${d.getFullYear()}`; // default DD-MM-YYYY (matches ADNOC sheets)
 }
@@ -82,22 +118,36 @@ function valueForSource(field, data, ctx) {
   // static label typed in the designer (e.g. "PRP'D") - no database source
   if (field.text !== undefined && field.text !== null && !field.source) return String(field.text);
 
+  // total pages = pages of the template + pages that will be attached behind it
+  const total = Number(ctx.totalPages || 0) + Number(field.pageOffset || 0) + Number(ctx.extraPages || 0);
+  const computed = { page_number: ctx.pageNumber, total_pages: total, page_label: ctx.pageNumber + " of " + total };
+
   // Text with data inside, e.g. "Appendix 1 - {document.title} ............. 4"
   if (field.template) {
-    return String(field.template).replace(/\{([^}]+)\}/g, (match, key) =>
-      text(getByPath(data, key.trim()))
-    );
+    const scope = Object.assign({}, data, { computed });
+    return String(field.template).replace(/\{([^}]+)\}/g, (match, key) => {
+      const k = key.trim();
+      if (k.indexOf("custom.") === 0) return text(lookupCustom(data.custom, k.slice(7)), field.default || "");
+      return text(getByPath(scope, k));
+    });
   }
 
   const source = field.source || "";
-  let value = getByPath(data, source);
-  if (source === "computed.page_label") value = `${ctx.pageNumber} of ${ctx.totalPages}`;
-  if (source === "computed.total_pages") value = ctx.totalPages;
-  if (source === "computed.page_number") value = ctx.pageNumber;
+  let value = source.indexOf("custom.") === 0 ? lookupCustom(data.custom, source.slice(7)) : getByPath(data, source);
+  if (source === "computed.page_label") value = computed.page_label;
+  if (source === "computed.total_pages") value = computed.total_pages;
+  if (source === "computed.page_number") value = computed.page_number;
   if (/date$/.test(source)) value = formatDate(value, field.dateFormat);
+
+  // one piece of a value, e.g. "MZ-010-SUL-IC-DAT-S00002" -> index 2 -> "SUL"
+  if (field.split && field.split.delimiter) {
+    const parts = String(value === null || value === undefined ? "" : value).split(field.split.delimiter);
+    value = parts[Number(field.split.index || 0)];
+  }
+
   if (field.format === "initials") value = initials(value);
   if (field.format === "uppercase") value = text(value).toUpperCase();
-  return text(value, field.emptyText ?? "");
+  return text(value, field.emptyText ?? field.default ?? "");
 }
 
 // shrink font until the text fits the box instead of overflowing
@@ -107,7 +157,8 @@ function fitSize(font, value, size, maxWidth, minSize = 5) {
   return s;
 }
 
-function drawFitted(page, font, value, { x, y, width, size, align, minSize }) {
+function drawFitted(page, font, rawValue, { x, y, width, size, align, minSize }) {
+  const value = sanitizePdfText(rawValue);
   if (!value) return;
   const s = fitSize(font, value, size, width, minSize);
   const w = font.widthOfTextAtSize(value, s);
@@ -120,8 +171,28 @@ function drawFitted(page, font, value, { x, y, width, size, align, minSize }) {
 // Wrap long text onto several lines, vertically centred inside the box
 // (x, y = bottom-left of the box, width, height). Font shrinks only if the
 // text still does not fit in maxLines.
-function wrapLines(font, value, size, maxWidth) {
-  const words = String(value).split(/\s+/).filter(Boolean);
+// cut one word that is wider than the box into pieces that fit (long codes such as
+// SIS1004131050050-01 in a narrow cell)
+function breakWord(font, word, size, maxWidth) {
+  const parts = [];
+  let cur = "";
+  for (const ch of word) {
+    if (cur && font.widthOfTextAtSize(cur + ch, size) > maxWidth) {
+      parts.push(cur);
+      cur = ch;
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+
+function wrapLines(font, value, size, maxWidth, breakLong = false) {
+  let words = String(value).split(/\s+/).filter(Boolean);
+  if (breakLong) {
+    words = words.flatMap((w) => (font.widthOfTextAtSize(w, size) > maxWidth ? breakWord(font, w, size, maxWidth) : [w]));
+  }
   const lines = [];
   let line = "";
 
@@ -139,20 +210,23 @@ function wrapLines(font, value, size, maxWidth) {
   return lines;
 }
 
-function drawWrapped(page, font, value, opts) {
+function drawWrapped(page, font, rawValue, opts) {
+  const value = sanitizePdfText(rawValue);
   if (!value) return;
 
   const { x, y, width, height, align } = opts;
   const maxLines = Number(opts.maxLines || 2);
   const minSize = Number(opts.minSize || 5);
   let size = Number(opts.size || 8);
-  let lines = wrapLines(font, value, size, width);
+  // with more than one line available, split over-long words instead of shrinking them
+  const breakLong = maxLines > 1;
+  let lines = wrapLines(font, value, size, width, breakLong);
 
   const tooWide = (ls) => ls.some((l) => font.widthOfTextAtSize(l, size) > width);
 
   while ((lines.length > maxLines || tooWide(lines)) && size > minSize) {
     size -= 0.25;
-    lines = wrapLines(font, value, size, width);
+    lines = wrapLines(font, value, size, width, breakLong);
   }
 
   const lineGap = Number(opts.lineHeight || 1.2) * size;
@@ -270,10 +344,18 @@ async function getCoverPageData(documentId) {
   const meta = document.legacy_metadata || {};
   document.tags = meta.tags || meta.equipment_tag || "";
   document.doc_class = meta.doc_class || meta.document_class || "";
+  // "custom" values: every other MDR column kept at import time (Contract No., PO No., SDR Code ...).
+  // Cover page fields use them as  custom.<column name>  - see lookupCustom() for the matching rules.
+  const customValues = Object.assign(
+    { tag_number: meta.tag_number || "", document_type: document.document_type || "", discipline: document.engineering_discipline || "", system_unit: document.system_unit || "" },
+    meta.extra && typeof meta.extra === "object" ? meta.extra : {}
+  );
 
   const revRes = await pool.query(
     `SELECT r.id, r.revision_code, r.sequence_order, r.revision_stage, r.status,
             r.issue_purpose, r.reason_for_issue, r.revision_date,
+            r.submitted_date, r.transmittal_number, r.customer_returned_date,
+            r.customer_transmittal_number, r.approval_code,
             u.name AS submitted_by
      FROM revisions r
      LEFT JOIN users u ON u.id = r.created_by
@@ -336,14 +418,36 @@ async function getCoverPageData(documentId) {
     _sig: byRevision[r.id] || {},
   }));
 
-  const trRes = await pool.query(
-    `SELECT ct.customer_name, ct.transmittal_reference, ct.transmittal_date
-     FROM customer_transmittal_items cti
-     INNER JOIN customer_transmittals ct ON ct.id = cti.transmittal_id
-     WHERE cti.document_id = $1
-     ORDER BY ct.transmittal_date DESC NULLS LAST, ct.id DESC LIMIT 1`,
-    [documentId]
-  );
+  // Latest customer transmittal + latest Sulzer submission (uploaded transmittal PDFs and the
+  // imported MDR history, the newer one wins).  Old keys are kept for existing templates.
+  let latest = {};
+  try {
+    const { attachLatestTransmittals } = require("./documentTransmittalService");
+    const enriched = await attachLatestTransmittals([{
+      id: document.id,
+      project_id: document.project_id,
+      document_number: document.document_number,
+      customer_document_number: document.customer_document_number,
+      vendor_document_number: document.vendor_document_number,
+    }]);
+    latest = enriched[0] || {};
+  } catch (error) {
+    console.warn("Cover page: latest transmittal skipped (" + error.message + ")");
+  }
+
+  const latestTransmittal = {
+    customer_name: document.client_name || "",
+    transmittal_reference: latest.latest_customer_transmittal_reference || "",
+    transmittal_date: latest.latest_customer_transmittal_date || null,
+    revision: latest.latest_customer_revision || "",
+    response_code: latest.latest_customer_response_code || "",
+    response_type: latest.latest_customer_response_type || "",
+    title: document.title || "",
+    source: latest.latest_customer_transmittal_source || "",
+    sulzer_transmittal_number: latest.latest_sulzer_transmittal_number || "",
+    sulzer_submission_date: latest.latest_sulzer_submission_date || null,
+    sulzer_submission_revision: latest.latest_sulzer_submission_revision || "",
+  };
 
   const currentSig = byRevision[document.revision_id] || {};
   const nameOf = (k) => currentSig[k]?.name || "";
@@ -368,7 +472,10 @@ async function getCoverPageData(documentId) {
       reviewed_by: nameOf("reviewed_by"),
       approved_by: nameOf("approved_by"),
     },
-    latest_transmittal: trRes.rows[0] || null,
+    custom: customValues,
+    latest_transmittal: latestTransmittal,
+    // the day the cover page is generated (templates: "generation.date")
+    generation: { date: new Date() },
   };
 }
 
@@ -440,7 +547,7 @@ async function drawRevisionHistory(pdfDoc, page, fonts, data, table, imageCache)
       let value = rev[col.key];
       if (/date$/.test(col.key)) value = formatDate(value, col.dateFormat || table.dateFormat);
       if (col.format === "initials") value = initials(value);
-      value = text(value);
+      value = text(value, col.staticText !== undefined ? col.staticText : col.emptyText || "");
 
       // when a signature image is shown, the initials sit on the left half
       const textWidth = hasSigImage ? w * 0.4 : w - 4;
@@ -472,12 +579,51 @@ async function drawRevisionHistory(pdfDoc, page, fonts, data, table, imageCache)
   }
 }
 
+
+// ======================================================
+// QR CODE  (needs the "qrcode" package: npm install qrcode)
+// Without it the QR box is skipped and a warning is printed once.
+// ======================================================
+
+let qrLib;
+let qrWarned = false;
+
+async function drawQrCode(pdfDoc, page, field, data, ctx, imageCache) {
+  if (qrLib === undefined) {
+    try { qrLib = require("qrcode"); } catch (e) { qrLib = null; }
+  }
+  if (!qrLib) {
+    if (!qrWarned) {
+      console.warn("Cover page: QR code skipped - run 'npm install qrcode' in backend/.");
+      qrWarned = true;
+    }
+    return;
+  }
+
+  const content = valueForSource({ template: field.template || "{document.document_number}" }, data, ctx);
+  if (!content) return;
+
+  const png = await qrLib.toBuffer(content, { type: "png", margin: 0, width: 300 });
+  const img = await pdfDoc.embedPng(png);
+  const side = Math.min(Number(field.width), Number(field.height));
+  page.drawImage(img, {
+    x: Number(field.x) + (Number(field.width) - side) / 2,
+    y: Number(field.y) + (Number(field.height) - side) / 2,
+    width: side,
+    height: side,
+  });
+}
+
 // ======================================================
 // RENDER ONE PAGE  (pure: no DB / no fs - easy to test)
 // ======================================================
 
 async function applyOverlayToPage(pdfDoc, page, pageNumber, totalPages, data, config, fonts, imageCache) {
-  const ctx = { pageNumber, totalPages };
+  const ctx = {
+    pageNumber,
+    totalPages,
+    extraPages: Number((config.layout_config || {}).total_pages_extra || 0),
+  };
 
   // Old values that are baked into the template page (e.g. the previous
   // document's title / rev / table rows) are covered BEFORE new text is drawn.
@@ -513,6 +659,11 @@ async function applyOverlayToPage(pdfDoc, page, pageNumber, totalPages, data, co
       width: Number(field.width || 200),
       height: Number(field.height || 14),
     };
+
+    if (field.type === "qrcode") {
+      await drawQrCode(pdfDoc, page, field, data, ctx, imageCache);
+      continue;
+    }
 
     // default: whiteout ON, because templates contain placeholder text
     // such as [DOCUMENT TITLE]. Set "whiteout": false to disable.
@@ -593,15 +744,136 @@ async function renderCoverPage(templateBytes, data, config) {
 // PUBLIC API
 // ======================================================
 
+// ======================================================
+// CONFIG FILE NEXT TO THE TEMPLATE  (no manual saving in production)
+//
+//   templates/cover-pages/<project code>/cover-page.pdf   the template
+//   templates/cover-pages/<project code>/config.json      the field layout
+//
+// If config.json exists it is used automatically on every generation.
+// Add a project = copy two files and deploy. Nothing to save in the app.
+// Set COVER_PAGE_CONFIG_FROM_FILES=false to ignore the files.
+// ======================================================
+
+function loadFileConfig(projectCode) {
+  if (String(process.env.COVER_PAGE_CONFIG_FROM_FILES).toLowerCase() === "false") {
+    return null;
+  }
+
+  const candidates = [];
+  for (const code of codeVariants(projectCode)) {
+    candidates.push(path.join(TEMPLATE_ROOT, code, "config.json"));
+    candidates.push(path.join(BACKEND_ROOT, "template/cover-pages", code, "config.json"));
+  }
+
+  const file = candidates.find((p) => fs.existsSync(p));
+  if (!file) return null;
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+
+    return {
+      file,
+      layout_config: parsed.layout_config && typeof parsed.layout_config === "object" ? parsed.layout_config : {},
+      field_mappings: Array.isArray(parsed.field_mappings) ? parsed.field_mappings : [],
+      table_mappings: Array.isArray(parsed.table_mappings) ? parsed.table_mappings : [],
+      logo_config: Array.isArray(parsed.logo_config) ? parsed.logo_config : [],
+    };
+  } catch (error) {
+    const err = new Error("Cover page config file is not valid JSON: " + file + " (" + error.message + ")");
+    err.statusCode = 409;
+    throw err;
+  }
+}
+
+// Layout drafted automatically from the template PDF (cached per file version).
+// Used when a project has a template but no saved layout and no config.json.
+const autoLayoutCache = new Map();
+
+async function autoLayoutFor(templatePath) {
+  if (String(process.env.COVER_PAGE_AUTO_ANALYZE).toLowerCase() === "false") return null;
+  const stat = fs.statSync(templatePath);
+  const key = templatePath + "|" + stat.mtimeMs + "|" + stat.size;
+  if (autoLayoutCache.has(key)) return autoLayoutCache.get(key);
+
+  let result = null;
+  try {
+    const { analyzeTemplate } = require("./coverPageTemplateAnalyzer");
+    const analysis = await analyzeTemplate(fs.readFileSync(templatePath));
+    const c = analysis.config;
+    if (c.field_mappings.length || c.table_mappings.length) result = c;
+  } catch (error) {
+    console.warn("Cover page auto-analysis failed:", error.message);
+  }
+  autoLayoutCache.set(key, result);
+  return result;
+}
+
 async function buildCoverPage(documentId) {
   const data = await getCoverPageData(documentId);
-  const config = await projectCoverPageConfigService.getActiveConfig(data.document.project_id);
+  const projectCode = data.project.project_code;
+
+  const dbConfig = await projectCoverPageConfigService.getActiveConfig(data.document.project_id);
+  const fileConfig = loadFileConfig(projectCode);
+
+  let config = dbConfig;
+
+  if (fileConfig) {
+    // The file is the source of truth: version-controlled and identical in every environment
+    config = {
+      template: dbConfig ? dbConfig.template : null,
+      layout_config: fileConfig.layout_config,
+      field_mappings: fileConfig.field_mappings,
+      table_mappings: fileConfig.table_mappings,
+      logo_config: fileConfig.logo_config,
+    };
+  } else if (dbConfig) {
+    // No file and nothing saved in the database -> the built-in DEFAULT_FIELDS would be
+    // printed on top of the template (this is what causes overlapping letters).
+    const saved = dbConfig.template && dbConfig.template.field_mappings;
+    const hasSavedLayout = Array.isArray(saved) && saved.length > 0;
+
+    let auto = null;
+    if (!hasSavedLayout) {
+      const tp = resolveTemplatePath(projectCode, dbConfig.template && dbConfig.template.template_file_path);
+      auto = await autoLayoutFor(tp);
+    }
+
+    if (auto) {
+      config = {
+        template: dbConfig.template,
+        layout_config: auto.layout_config,
+        field_mappings: auto.field_mappings,
+        table_mappings: auto.table_mappings,
+        logo_config: auto.logo_config,
+      };
+    } else if (!hasSavedLayout) {
+      const message =
+        "No field layout is configured for project " + projectCode +
+        ". Add templates/cover-pages/" + safeCode(projectCode) + "/config.json or save the layout in the Designer.";
+
+      if (String(process.env.COVER_PAGE_STRICT).toLowerCase() === "true") {
+        const error = new Error(message);
+        error.statusCode = 409;
+        throw error;
+      }
+
+      console.warn("Cover page: " + message + " Using built-in defaults, which may overlap the template.");
+    }
+  }
+
   if (!config) {
-    const error = new Error(`No cover page template configured for project ${data.project.project_code}`);
+    const error = new Error(`No cover page template configured for project ${projectCode}`);
     error.statusCode = 409;
     throw error;
   }
-  const templatePath = resolveTemplatePath(data.project.project_code, config.template?.template_file_path);
+
+  const templatePath = resolveTemplatePath(projectCode, config.template && config.template.template_file_path);
+  // project-wide values (same on every cover of the project, e.g. contract number) sit in
+  // layout_config.constants; a value of the document itself wins over them
+  const constants = (config.layout_config && config.layout_config.constants) || {};
+  data.custom = Object.assign({}, constants, data.custom);
+
   const pdfDoc = await renderCoverPage(fs.readFileSync(templatePath), data, config);
   return { pdfDoc, data };
 }
@@ -639,9 +911,11 @@ async function generateBulkCoverPages(documentIds) {
 }
 
 module.exports = {
+  loadFileConfig,
   getCoverPageData,
   generateCoverPage,
   generateBulkCoverPages,
   renderCoverPage,
   resolveTemplatePath,
+  autoLayoutFor,
 };

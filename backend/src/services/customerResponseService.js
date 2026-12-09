@@ -4,6 +4,10 @@ const {
   createReviewRevision,
 } = require("./revisionWorkflowService");
 
+function normaliseRevision(value) {
+  return String(value || "").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
 
 // ======================================================
 // 1. PROCESS ONE CUSTOMER RESPONSE
@@ -975,13 +979,25 @@ async function mapCustomerResponseToDocument(
       await client.query(
         `
           SELECT
-            id,
-            project_id,
-            document_number,
-            title
-          FROM documents
-          WHERE id = $1
-            AND is_active = TRUE
+            d.id,
+            d.project_id,
+            d.document_number,
+            d.title,
+            d.vendor_document_number,
+            current_revision.revision_code AS current_revision_code
+          FROM documents d
+          LEFT JOIN LATERAL (
+            SELECT r.revision_code
+              FROM revisions r
+             WHERE r.document_id = d.id
+               AND UPPER(BTRIM(COALESCE(r.revision_code, ''))) !~
+                   '^(LOT[[:space:]]+[0-9]+([[:space:]]*&[[:space:]]*LOT[[:space:]]+[0-9]+)?|COMMON)$'
+             ORDER BY CASE WHEN r.id = d.current_revision_id THEN 0 ELSE 1 END,
+                      r.sequence_order DESC NULLS LAST, r.id DESC
+             LIMIT 1
+          ) current_revision ON TRUE
+          WHERE d.id = $1
+            AND d.is_active = TRUE
           LIMIT 1
         `,
         [documentId]
@@ -1019,6 +1035,20 @@ async function mapCustomerResponseToDocument(
       throw error;
     }
 
+    const customerRevisionResult = await client.query(
+      `SELECT customer_revision FROM customer_transmittal_items WHERE id = $1`,
+      [itemId]
+    );
+    const customerRevision = customerRevisionResult.rows[0]?.customer_revision || null;
+    const internalRevision = document.current_revision_code || null;
+    const revisionMatchStatus = !internalRevision
+      ? "NO_INTERNAL_REVISION"
+      : !normaliseRevision(customerRevision)
+        ? "NOT_COMPARABLE"
+        : normaliseRevision(customerRevision) === normaliseRevision(internalRevision)
+          ? "MATCHED"
+          : "DIFFERENT";
+
     const result =
       await client.query(
         `
@@ -1026,14 +1056,16 @@ async function mapCustomerResponseToDocument(
           SET
             document_id = $1,
             document_match_status = 'MATCHED',
+            document_match_method = 'MANUAL',
+            document_match_score = 100,
+            suggested_document_id = NULL,
+            internal_revision = $2,
+            revision_match_status = $3,
             response_processing_error = NULL
-          WHERE id = $2
+          WHERE id = $4
           RETURNING *
         `,
-        [
-          document.id,
-          itemId,
-        ]
+        [document.id, internalRevision, revisionMatchStatus, itemId]
       );
 
     await client.query("COMMIT");
