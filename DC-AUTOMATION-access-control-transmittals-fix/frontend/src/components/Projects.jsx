@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import api from "../api";
 import ProjectCoverPageSettings from "./ProjectCoverPageSettings";
 import ProjectTransmittals from "./ProjectTransmittals";
+import ProjectManagerTab from "./ProjectManagerTab";
 import DocumentExcelImportModal from "./DocumentExcelImportModal";
 import "./technical-department.css";
 import "./project.css";
@@ -649,6 +650,13 @@ function ProjectWorkspace({ project, onBack }) {
         >
           Project Info
         </button>
+
+        <button
+          className={tab === "manager" ? "active" : ""}
+          onClick={() => setTab("manager")}
+        >
+          Project Manager
+        </button>
       </nav>
 
       {error && (
@@ -860,6 +868,12 @@ function ProjectWorkspace({ project, onBack }) {
       {tab === "transmittals" && (
         <div className="workspace-panel">
           <ProjectTransmittals project={project} />
+        </div>
+      )}
+
+      {tab === "manager" && (
+        <div className="workspace-panel">
+          <ProjectManagerTab projectId={project.id} />
         </div>
       )}
 

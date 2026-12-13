@@ -85,7 +85,9 @@ const ABBREV = /^(prp'?d|prep'?d|chk'?d|app'?d|apprd)$/i;
 // Column headers of the revision-history table
 const COLUMN_LABELS = [
   { re: /^rev(\.|ision)?(\s*no\.?)?$/i, key: "revision_code", align: "center" },
-  { re: /^date$/i, key: "revision_date", align: "center" },
+  { re: /^((issue|issued|rev(ision)?)\s*)?date(\s*of\s*issue)?$/i, key: "revision_date", align: "center" },
+  // short code column (IFR / IFC / IFU ...); a wide column prints the full wording instead (wideAsText)
+  { re: /^(issue\s*(purpose|code|type|status)|issued\s*for|purpose(\s*of\s*issue|\s*code)?|ifr\s*\/?\s*ifc.*|ifc\s*\/?\s*ifr.*|ifu|ifr|ifc|status\s*code)$/i, key: "purpose_code", align: "center", wideAsText: true },
   { re: /(desc|reason for issue|purpose|changes)/i, key: "description", align: "left" },
   { re: /^(prp'?d|prep'?d|prepared(\s*by)?:?)$/i, key: "prepared_by", abbreviated: ABBREV },
   { re: /^(chk'?d|checked(\s*by)?:?|reviewed(\s*by)?:?)$/i, key: "reviewed_by", abbreviated: ABBREV },
@@ -433,7 +435,33 @@ function buildCells(pg) {
   return cells;
 }
 
-function assignText(cells, items) {
+// pdf.js joins text runs that are close together, so two neighbouring header cells ("ISSUE PURPOSE" |
+// "DESCRIPTION") can arrive as ONE item.  Cut such an item at the cell border (at a space).
+function splitAcrossCells(item, cells) {
+  const cy = item.y + item.size * 0.35;
+  const x1 = item.x;
+  const x2 = item.x + item.w;
+  const row = cells.filter((c) => cy >= c.y && cy <= c.y + c.h && x1 < c.x + c.w - 1.5 && x2 > c.x + 1.5);
+  if (row.length < 2 || !/\s/.test(item.str.trim())) return [item];
+
+  const perChar = item.w / Math.max(item.str.length, 1);
+  const parts = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(item.str))) {
+    const px = x1 + m.index * perChar;
+    const pw = m[0].length * perChar;
+    const host = row.find((c) => px + pw / 2 >= c.x && px + pw / 2 <= c.x + c.w);
+    const last = parts[parts.length - 1];
+    if (last && last.host === host) { last.str += item.str.slice(last.end, m.index) + m[0]; last.end = m.index + m[0].length; last.w = (m.index + m[0].length) * perChar - last.startChar * perChar; }
+    else parts.push({ host, str: m[0], startChar: m.index, end: m.index + m[0].length, x: px, w: pw });
+  }
+  if (parts.length < 2) return [item];
+  return parts.map((q) => Object.assign({}, item, { str: q.str, x: q.x, w: q.w }));
+}
+
+function assignText(cells, rawItems) {
+  const items = rawItems.flatMap((it) => splitAcrossCells(it, cells));
   const free = [];
   for (const it of items) {
     const cx = it.x + it.w / 2;
@@ -685,6 +713,7 @@ function detectTables(pageNo, cells, pg) {
       const col = { width: round1(cell.w) };
       if (!info) return col;
       if (info.key) col.key = info.key;
+      if (info.wideAsText && cell.w >= 140) col.key = "description";
       if (info.staticText) col.staticText = info.staticText;
       col.align = info.align || "left";
       if (info.abbreviated && info.abbreviated.test(norm(headerText || "x"))) {
@@ -726,7 +755,28 @@ function detectTables(pageNo, cells, pg) {
 // STEP 5 - labelled fields
 // ----------------------------------------------------------------------
 
+// every place a template mentions a revision ("Rev. A", "REV B", "Revision: C") must show the document's
+// CURRENT revision.  Returns the text with the letter replaced by {revision.revision_code}, or null.
+//   * with a sample document only the sample's own revision letter is replaced (safest)
+//   * without one a single capital letter or a number is taken as the revision
+const REV_MENTION = /\b(rev(?:ision)?)(\.\s*|\s+|\s*[:\-]\s*)([A-Za-z]{1,2}|\d{1,2})(?![A-Za-z0-9])/gi;
+const NOT_A_REVISION_WORD = new Set(["NO", "ID", "AT", "OF", "BY", "ON", "TO", "IS", "IN", "AS", "OR", "IT", "BE", "DO", "NA", "NR"]);
+
+function echoRevision(text, sampleRev) {
+  let changed = false;
+  const out = String(text).replace(REV_MENTION, (match, word, sep, token) => {
+    const t = token.toUpperCase();
+    if (NOT_A_REVISION_WORD.has(t)) return match;
+    if (sampleRev) { if (t !== String(sampleRev).toUpperCase()) return match; }
+    else if (!(/^[A-Z]$/.test(token) || /^\d{1,2}$/.test(token))) return match;
+    changed = true;
+    return word + sep + "{revision.revision_code}";
+  });
+  return changed ? out : null;
+}
+
 function analyzePage(pageNo, pg, totalPages, sample) {
+  const sampleRev = sample && sample.revision ? String(sample.revision) : null;
   const cells = buildCells(pg);
   const free = assignText(cells, pg.items);
   const lines = buildLines(free);
@@ -975,15 +1025,16 @@ function analyzePage(pageNo, pg, totalPages, sample) {
       continue;
     }
 
-    // "Rev. E" inline
-    const rm = /^(rev(ision)?\.?)\s+([A-Z0-9]{1,3})$/i.exec(t);
-    if (rm) {
+    // a revision mentioned anywhere in the line:  "Rev. E", "Document No: X-1  Rev A", "Revision: B"
+    const echoed = (t.length <= 90 || sampleRev) ? echoRevision(t, sampleRev) : null;
+    if (echoed) {
       const b = boxFor(30);
       out.clear.push({ pages: [pageNo], x: round1(line.x - 1), y: b.y, width: round1(line.w + 2), height: b.height });
       addField({
-        x: b.x, y: b.y, width: b.width, height: b.height, template: rm[1] + " {revision.revision_code}",
+        x: b.x, y: b.y, width: b.width, height: b.height, template: echoed,
         fontSize: round1(line.size), align: centred ? "center" : "left", whiteout: false,
-      }, t, "revision text");
+        fontWeight: line.bold ? "bold" : undefined,
+      }, t, "revision shown on this page");
       continue;
     }
 
@@ -1054,6 +1105,19 @@ function analyzePage(pageNo, pg, totalPages, sample) {
     if (!cell.text || handledCells.has(cell) || tableCells.has(cell)) continue;
     if (matchLabel(cell.text) || SEGMENT_LABELS.some((s) => s.re.test(norm(cell.text)))) continue;
     if (/\{\s*qr\s*code\s*\}/i.test(cell.text)) continue;
+
+    // a revision mentioned inside a cell ("Rev. A of 4"): it must follow the document's revision on every page
+    const singleLine = cell.items.length > 0 && new Set(cell.items.map((i) => Math.round(i.y))).size === 1;
+    const cellEcho = singleLine && (cell.text.length <= 60 || sampleRev) ? echoRevision(cell.text, sampleRev) : null;
+    if (cellEcho) {
+      clearCellText(out, pageNo, cell);
+      const size = valueFont(cell, 9);
+      addField(Object.assign({}, cellInner(cell), {
+        template: cellEcho, fontSize: size, minFontSize: 5, align: cell.tx1 - cell.x > 6 && (cell.x + cell.w - cell.tx2) > 6 && Math.abs((cell.tx1 + cell.tx2) / 2 - (cell.x + cell.w / 2)) < cell.w * 0.12 ? "center" : "left",
+        wrap: true, maxLines: 1, whiteout: false, fontWeight: cell.bold ? "bold" : undefined,
+      }), cell.text.slice(0, 40), "revision shown in this cell");
+      continue;
+    }
     // sample-value match inside cells
     if (sample && sample.values) {
       const hit = sample.values.find((v) => v.text.length >= 8 && squash(v.text) === squash(cell.text));
@@ -1085,14 +1149,13 @@ function sampleFromData(data) {
   push("document.vendor_document_number", data.document && data.document.vendor_document_number);
   push("project.project_name", data.project && data.project.project_name);
   push("project.client_name", data.project && data.project.client_name);
-  return { values: v, custom: (data && data.custom) || {} };
+  return { values: v, custom: (data && data.custom) || {}, revision: (data.revision && data.revision.revision_code) || null };
 }
 
 async function analyzeTemplate(pdfBytes, options = {}) {
   const pdfjs = await loadPdfjs();
   const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(pdfBytes),
-    useSystemFonts: true,
     verbosity: 0,
     isEvalSupported: false,
   });

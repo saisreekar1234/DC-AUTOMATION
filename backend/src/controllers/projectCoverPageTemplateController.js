@@ -94,10 +94,12 @@ async function uploadTemplate(req, res) {
     let analysis = null;
     try {
       const fs = require("fs");
-      const { analyzeTemplate } = require("../services/coverPageTemplateAnalyzer");
+      const { analyzeInWorker } = require("../services/coverPageAnalyzeRunner");
       const projectCoverPageConfigService = require("../services/projectCoverPageConfigService");
 
-      const result = await analyzeTemplate(fs.readFileSync(template.template_file_path));
+      const result = await analyzeInWorker(fs.readFileSync(template.template_file_path));
+      // labels the rules could not place are offered to Claude when ANTHROPIC_API_KEY is set
+      result.report.ai = await require("../services/coverPageAiAssist").assistAnalysis(result, null);
       const found = result.config.field_mappings.length || result.config.table_mappings.length;
 
       if (found) {

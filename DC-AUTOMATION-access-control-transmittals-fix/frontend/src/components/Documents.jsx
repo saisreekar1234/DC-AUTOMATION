@@ -40,6 +40,7 @@ const PURPOSE_SUGGESTIONS = [
   "ISSUED FOR COMPANY APPROVAL (IFA)",
   "ISSUED FOR INFORMATION (IFI)",
   "ISSUED FOR CONSTRUCTION (IFC)",
+  "ISSUED FOR USE (IFU)",
 ];
 
 // ============================================================

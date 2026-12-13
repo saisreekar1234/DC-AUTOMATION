@@ -4,6 +4,7 @@ const { PDFDocument, PDFName, rgb, StandardFonts } = require("pdf-lib");
 const pool = require("../config/database");
 const projectCoverPageConfigService = require("./projectCoverPageConfigService");
 const { lookupCustom } = require("./mdrRevisionParser");
+const { describePurpose } = require("./issuePurpose");
 
 const BACKEND_ROOT = path.resolve(__dirname, "../..");
 
@@ -409,14 +410,22 @@ async function getCoverPageData(documentId) {
     }
   }
 
-  const revisions = revRes.rows.map((r) => ({
+  const revisions = revRes.rows.map((r) => {
+    // "Imported from VDRL" is a placeholder, not a purpose; the code (IFR / IFA / IFC / IFU ...) is worked out from the wording
+    const purpose = describePurpose(r.issue_purpose, r.reason_for_issue);
+    return {
     ...r,
-    description: r.issue_purpose || r.reason_for_issue || "",
+    // imported history rows have no revision date of their own: use the day it was submitted / returned
+    revision_date: r.revision_date || r.submitted_date || r.customer_returned_date || null,
+    description: purpose.text,
+    purpose_text: purpose.text,
+    purpose_code: purpose.code,
     prepared_by: byRevision[r.id]?.prepared_by?.name || "",
     reviewed_by: byRevision[r.id]?.reviewed_by?.name || "",
     approved_by: byRevision[r.id]?.approved_by?.name || "",
     _sig: byRevision[r.id] || {},
-  }));
+    };
+  });
 
   // Latest customer transmittal + latest Sulzer submission (uploaded transmittal PDFs and the
   // imported MDR history, the newer one wins).  Old keys are kept for existing templates.
@@ -452,6 +461,9 @@ async function getCoverPageData(documentId) {
   const currentSig = byRevision[document.revision_id] || {};
   const nameOf = (k) => currentSig[k]?.name || "";
 
+  const currentRow = revisions.find((r) => r.revision_code === document.current_revision_code) || revisions[revisions.length - 1] || null;
+  const currentPurpose = describePurpose(document.current_issue_purpose, currentRow && currentRow.purpose_text);
+
   return {
     document,
     project: {
@@ -463,8 +475,9 @@ async function getCoverPageData(documentId) {
       revision_code: document.current_revision_code,
       revision_stage: document.current_revision_stage,
       status: document.current_revision_status,
-      issue_purpose: document.current_issue_purpose,
-      revision_date: document.current_revision_date,
+      issue_purpose: currentPurpose.text,
+      purpose_code: currentPurpose.code,
+      revision_date: document.current_revision_date || (currentRow && currentRow.revision_date) || null,
     },
     revisions,
     signatures: {
@@ -798,8 +811,8 @@ async function autoLayoutFor(templatePath) {
 
   let result = null;
   try {
-    const { analyzeTemplate } = require("./coverPageTemplateAnalyzer");
-    const analysis = await analyzeTemplate(fs.readFileSync(templatePath));
+    const { analyzeInWorker } = require("./coverPageAnalyzeRunner");
+    const analysis = await analyzeInWorker(fs.readFileSync(templatePath));
     const c = analysis.config;
     if (c.field_mappings.length || c.table_mappings.length) result = c;
   } catch (error) {
@@ -873,6 +886,15 @@ async function buildCoverPage(documentId) {
   // layout_config.constants; a value of the document itself wins over them
   const constants = (config.layout_config && config.layout_config.constants) || {};
   data.custom = Object.assign({}, constants, data.custom);
+
+  // revisions without a recorded purpose (imported history) get the project's default, e.g. "ISSUED FOR REVIEW (IFR)"
+  const defaultPurpose = describePurpose(config.layout_config && config.layout_config.default_purpose);
+  if (defaultPurpose.text) {
+    for (const r of data.revisions) {
+      if (!r.purpose_text) { r.description = defaultPurpose.text; r.purpose_text = defaultPurpose.text; r.purpose_code = defaultPurpose.code; }
+    }
+    if (!data.revision.purpose_code && !data.revision.issue_purpose) { data.revision.issue_purpose = defaultPurpose.text; data.revision.purpose_code = defaultPurpose.code; }
+  }
 
   const pdfDoc = await renderCoverPage(fs.readFileSync(templatePath), data, config);
   return { pdfDoc, data };

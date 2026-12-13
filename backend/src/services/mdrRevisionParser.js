@@ -350,7 +350,8 @@ function applyRevisionBlocks(items, rows, groups, options = {}) {
       };
       const { entry, repaired } = repairBlock(raw, dateOrder);
       const revisionDate = dateValue(pickColumn(source, group.columns.revisionDate), dateOrder);
-      const full = Object.assign({ revision_code: group.code, revision_date: revisionDate, group_order: group.order }, entry);
+      // a block without its own revision date: the revision was issued the day it was submitted
+      const full = Object.assign({ revision_code: group.code, revision_date: revisionDate || entry.submitted_date || null, group_order: group.order }, entry);
       if (!entryHasData(full)) continue;
       if (repaired) warnings.push('Rev ' + group.code + ': cells were in the wrong columns and were re-sorted');
       if (entry.submitted_date && entry.customer_returned_date && entry.customer_returned_date < entry.submitted_date) {

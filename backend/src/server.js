@@ -111,6 +111,9 @@ const app = express();
 
 app.use(cors());
 
+// Project Manager assistant. Placed BEFORE the global express.json(): the WhatsApp webhook needs the raw body to check Meta's signature.
+const projectManagerRoutes = require("./routes/projectManagerRoutes");
+app.use("/api/project-manager", express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }), projectManagerRoutes);
 app.use(express.json());
 
 // ============================================================
